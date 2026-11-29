@@ -26,6 +26,7 @@ import {
   markSellerNotificationsRead,
 } from "../api/seller/messageAPI";
 import PayoutFirst from "../components/seller/Payout/PayoutFirst";
+import AddEmail from "../components/seller/Settings/AddEmail";
 import FirstLoginConsentModal from "../components/seller/FirstLoginConsentModal";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import {
@@ -96,6 +97,8 @@ function SellerLayoutContent() {
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
+  const [sellerEmail, setSellerEmail] = useState(null);
+  const [emailWarningDismissed, setEmailWarningDismissed] = useState(false);
   const [openPayoutWarning, setOpenPayoutWarning] = useState(false);
   const [requiresFirstLoginSetup, setRequiresFirstLoginSetup] = useState(false);
   const [mustChangePassword, setMustChangePassword] = useState(false);
@@ -125,15 +128,22 @@ function SellerLayoutContent() {
       setFirstName("");
       setLastName("");
       setProfileImage("");
+      setSellerEmail(null);
+      setEmailWarningDismissed(false);
       setRequiresFirstLoginSetup(false);
       setMustChangePassword(false);
       return;
     }
     try {
       const profile = await getSellerProfile();
+      const normalizedEmail = String(profile.email || "").trim();
       setFirstName(profile.first_name || "");
       setLastName(profile.last_name || "");
       setProfileImage(profile.profile_image || "");
+      setSellerEmail(normalizedEmail);
+      if (normalizedEmail) {
+        setEmailWarningDismissed(false);
+      }
       setRequiresFirstLoginSetup(Boolean(profile.requires_first_login_setup));
       setMustChangePassword(Boolean(profile.must_change_password));
       localStorage.setItem("seller_profile_image", profile.profile_image || "");
@@ -141,6 +151,7 @@ function SellerLayoutContent() {
       setFirstName("");
       setLastName("");
       setProfileImage("");
+      setSellerEmail(null);
     }
   }, []);
 
@@ -229,6 +240,10 @@ function SellerLayoutContent() {
         checkPayoutWarning,
       );
     };
+  }, [location.pathname]);
+
+  useEffect(() => {
+    setEmailWarningDismissed(false);
   }, [location.pathname]);
 
   // Simulated router (for Toolpad)
@@ -480,6 +495,18 @@ function SellerLayoutContent() {
     </Stack>
   );
 
+  const normalizedSellerPath = location.pathname.replace(/\/+$/, "");
+  const isEmailManagementPage =
+    normalizedSellerPath === "/seller/settings" ||
+    normalizedSellerPath.startsWith("/seller/settings/") ||
+    normalizedSellerPath === "/seller/profile" ||
+    normalizedSellerPath.startsWith("/seller/profile/");
+  const openEmailWarning =
+    sellerEmail !== null &&
+    !sellerEmail &&
+    !emailWarningDismissed &&
+    !isEmailManagementPage;
+
   return (
     <AppProvider
       navigation={navigation}
@@ -531,8 +558,13 @@ function SellerLayoutContent() {
         onCompleted={loadSellerProfile}
         onLogout={handleLogout}
       />
+      <AddEmail
+        open={openEmailWarning && !requiresFirstLoginSetup}
+        handleClose={() => setEmailWarningDismissed(true)}
+        navigate={navigate}
+      />
       <PayoutFirst
-        open={openPayoutWarning && !requiresFirstLoginSetup}
+        open={openPayoutWarning && !requiresFirstLoginSetup && !openEmailWarning}
         handleClose={() => setOpenPayoutWarning(false)}
         navigate={navigate}
       />

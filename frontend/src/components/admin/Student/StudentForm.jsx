@@ -366,7 +366,7 @@ export default function StudentForm({
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
           </Alert>
-        )}
+        )}  
         {!selectedStudent && (
           <Alert severity="info" sx={{ mb: 2 }}>
             The initial password will be the student's surname in uppercase.
