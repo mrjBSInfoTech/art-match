@@ -154,14 +154,15 @@ export default function Login() {
             <Box component="img" src={Nexus} alt="Nexus logo" sx={{ width: 26, height: 26 }} />
             <Typography
               sx={{
-                fontSize: "1.05rem",
-                fontWeight: 800,
-                letterSpacing: 0.6,
-                color: "#d43e3e",
-                textTransform: "uppercase",
+                display: { xs: "none", sm: "block" },
+                color: "text.primary",
+                fontWeight: "bold",
+                fontSize: { xs: 14, sm: 18, lg: 20 },
+                lineHeight: 1.2,
+                whiteSpace: "nowrap",
               }}
             >
-              Red Nexus
+              RED <span style={{ color: "#ff0000" }}>NEXUS</span>
             </Typography>
           </Box>
 
@@ -256,7 +257,7 @@ export default function Login() {
               px: { xs: 1, md: 0 },
             }}
           >
-            Central Academy of Fine Arts (CAFA)
+            College of Architecture and Fine Arts (CAFA)
           </Typography>
         </Box>
 
@@ -548,7 +549,9 @@ export default function Login() {
               >
                 Privacy Policy
               </Link>
-              <Typography sx={{ color: "#7a7a7a" }}>Red Nexus © 2026</Typography>
+              <Typography sx={{ color: "#7a7a7a", fontSize: "inherit" }}>
+                Red Nexus © {new Date().getFullYear()}
+              </Typography>
             </Box>
           </Box>
         </Box>

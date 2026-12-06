@@ -209,19 +209,6 @@ function ChangePassword({
               setCurrentPassword(e.target.value);
               setError("");
             }}
-            InputProps={{
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    aria-label="toggle current password visibility"
-                    onClick={() => setShowCurrent(!showCurrent)}
-                    edge="end"
-                  >
-                    {showCurrent ? <VisibilityOff /> : <Visibility />}
-                  </IconButton>
-                </InputAdornment>
-              ),
-            }}
             fullWidth
             required
             size="small"
@@ -237,19 +224,6 @@ function ChangePassword({
             onChange={(e) => {
               setNewPassword(e.target.value);
               setError("");
-            }}
-            InputProps={{
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    aria-label="toggle new password visibility"
-                    onClick={() => setShowNew(!showNew)}
-                    edge="end"
-                  >
-                    {showNew ? <VisibilityOff /> : <Visibility />}
-                  </IconButton>
-                </InputAdornment>
-              ),
             }}
             fullWidth
             required
@@ -312,19 +286,6 @@ function ChangePassword({
             onChange={(e) => {
               setConfirmPassword(e.target.value);
               setError("");
-            }}
-            InputProps={{
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton
-                    aria-label="toggle confirm password visibility"
-                    onClick={() => setShowConfirm(!showConfirm)}
-                    edge="end"
-                  >
-                    {showConfirm ? <VisibilityOff /> : <Visibility />}
-                  </IconButton>
-                </InputAdornment>
-              ),
             }}
             fullWidth
             required

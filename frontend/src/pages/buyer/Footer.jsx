@@ -21,7 +21,7 @@ import logo from "../../assets/Nexus-sm.webp";
 const defaultFooterContent = {
   brandName: "RED NEXUS",
   description:
-    "An e-commerce marketplace powered by the College of Architecture and Fine Arts community. Curating true creative expressions straight from the studio.",
+    "An e-commerce marketplace powered by the College of Architecture and Fine Arts (CAFA) community. Curating true creative expressions straight from the studio.",
   columns: [
     {
       title: "Acquire Art",

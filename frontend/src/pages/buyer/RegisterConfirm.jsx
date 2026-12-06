@@ -80,7 +80,6 @@ export default function RegisterConfirm() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
   const [snackbarSeverity, setSnackbarSeverity] = useState("success");
@@ -129,7 +128,6 @@ export default function RegisterConfirm() {
     if (!registrationData?.email || sendingOtp || resendCooldown > 0) return;
 
     setSendingOtp(true);
-    setErrorMessage("");
     try {
       const response = await sendBuyerRegistrationOtp({
         email: registrationData.email,
@@ -151,7 +149,6 @@ export default function RegisterConfirm() {
       }
       const message =
         error.message || "Unable to send verification OTP right now.";
-      setErrorMessage(message);
       showSnackbar(message, "error");
     } finally {
       setSendingOtp(false);
@@ -163,28 +160,21 @@ export default function RegisterConfirm() {
     if (!registrationData) return;
 
     if (!otpSent) {
-      const msg = "Please click Generate OTP first to receive your code.";
-      setErrorMessage(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("Please click Generate OTP first to receive your code.", "error");
       return;
     }
 
     if (otpSecondsLeft <= 0) {
-      const msg = "Your OTP has expired. Please generate a new OTP.";
-      setErrorMessage(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("Your OTP has expired. Please generate a new OTP.", "error");
       return;
     }
 
     if (!/^\d{6}$/.test(otp.trim())) {
-      const msg = "Please enter the 6-digit OTP sent to your email.";
-      setErrorMessage(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("Please enter the 6-digit OTP sent to your email.", "error");
       return;
     }
 
     setVerifyingOtp(true);
-    setErrorMessage("");
     try {
       const data = await verifyBuyerRegistrationOtp({
         ...registrationData,
@@ -216,7 +206,6 @@ export default function RegisterConfirm() {
     } catch (error) {
       const message =
         error.message || "Unable to verify OTP. Please try again.";
-      setErrorMessage(message);
       showSnackbar(message, "error");
     } finally {
       setVerifyingOtp(false);
@@ -270,14 +259,15 @@ export default function RegisterConfirm() {
             />
             <Typography
               sx={{
-                fontSize: "1.05rem",
-                fontWeight: 800,
-                letterSpacing: 0.6,
-                color: "#d43e3e",
-                textTransform: "uppercase",
+                display: { xs: "none", sm: "block" },
+                color: "text.primary",
+                fontWeight: "bold",
+                fontSize: { xs: 14, sm: 18, lg: 20 },
+                lineHeight: 1.2,
+                whiteSpace: "nowrap",
               }}
             >
-              Red Nexus
+              RED <span style={{ color: "#ff0000" }}>NEXUS</span>
             </Typography>
           </Box>
 
@@ -380,7 +370,7 @@ export default function RegisterConfirm() {
               px: { xs: 1, md: 0 },
             }}
           >
-            Central Academy of Fine Arts (CAFA)
+            College of Architecture and Fine Arts (CAFA)
           </Typography>
         </Box>
 
@@ -589,22 +579,50 @@ export default function RegisterConfirm() {
                           : "Generate OTP"}
                   </Button>
 
-                  {/* OTP Validity Countdown Banner */}
+                  {/* OTP Validity Countdown Status */}
                   {otpSent && (
-                    <Alert
-                      icon={<TimerOutlinedIcon fontSize="inherit" />}
-                      severity={isExpired ? "warning" : "info"}
-                      sx={{ borderRadius: 2 }}
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        px: 2,
+                        py: 1.4,
+                        borderRadius: 2,
+                        bgcolor: isExpired
+                          ? "rgba(237, 108, 2, 0.08)"
+                          : "#ffffff",
+                        border: "1px solid",
+                        borderColor: isExpired
+                          ? "rgba(237, 108, 2, 0.35)"
+                          : "rgba(0,0,0,0.1)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1.25,
+                      }}
                     >
-                      {isExpired ? (
-                        "This OTP has expired after 5 minutes. Click Generate New OTP to get a fresh code."
-                      ) : (
-                        <>
-                          OTP sent to your email. Valid for{" "}
-                          <strong>{formatCountdown(otpSecondsLeft)}</strong>.
-                        </>
-                      )}
-                    </Alert>
+                      <TimerOutlinedIcon
+                        sx={{
+                          fontSize: 20,
+                          color: isExpired ? "#ed6c02" : "#d43e3e",
+                          flexShrink: 0,
+                        }}
+                      />
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          color: isExpired ? "#9a3412" : "#334155",
+                          fontSize: "0.86rem",
+                        }}
+                      >
+                        {isExpired ? (
+                          "This OTP has expired after 5 minutes. Click Generate New OTP to get a fresh code."
+                        ) : (
+                          <>
+                            OTP sent to your email. Valid for{" "}
+                            <strong>{formatCountdown(otpSecondsLeft)}</strong>.
+                          </>
+                        )}
+                      </Typography>
+                    </Paper>
                   )}
 
                   {/* 6-Digit OTP Input */}
@@ -630,7 +648,6 @@ export default function RegisterConfirm() {
                           .replace(/\D/g, "")
                           .slice(0, 6);
                         setOtp(digitsOnly);
-                        if (errorMessage) setErrorMessage("");
                       }}
                       placeholder="000000"
                       disabled={!otpSent || isExpired || verifyingOtp}
@@ -677,12 +694,6 @@ export default function RegisterConfirm() {
                       }}
                     />
                   </Box>
-
-                  {errorMessage && (
-                    <Alert severity="error" sx={{ borderRadius: 2 }}>
-                      {errorMessage}
-                    </Alert>
-                  )}
 
                   <Button
                     type="submit"
@@ -765,7 +776,7 @@ export default function RegisterConfirm() {
                 Privacy Policy
               </Link>
               <Typography sx={{ color: "#7a7a7a", fontSize: "inherit" }}>
-                Red Nexus © 2026
+                Red Nexus © {new Date().getFullYear()} 
               </Typography>
             </Box>
           </Box>

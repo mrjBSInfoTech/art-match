@@ -104,7 +104,6 @@ export default function Register() {
   const [consentAccepted, setConsentAccepted] = useState(
     Boolean(initialDraft.consent_accepted),
   );
-  const [formError, setFormError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
@@ -147,7 +146,6 @@ export default function Register() {
   const handleRegister = async (event) => {
     if (event) event.preventDefault();
     setEmailTouched(true);
-    setFormError("");
 
     if (
       !username.trim() ||
@@ -158,38 +156,31 @@ export default function Register() {
       !password ||
       !confirmPassword
     ) {
-      const msg = "Please fill in all fields.";
-      setFormError(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("Please fill in all fields.", "error");
       return;
     }
 
     const emailValidationError = validateEmail(email);
     if (emailValidationError) {
-      setFormError(emailValidationError);
       showSnackbar(emailValidationError, "error");
       return;
     }
 
     if (password.length < 6) {
-      const msg = "Password must be at least 6 characters.";
-      setFormError(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("Password must be at least 6 characters.", "error");
       return;
     }
 
     if (password !== confirmPassword) {
-      const msg = "Passwords do not match.";
-      setFormError(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("Passwords do not match.", "error");
       return;
     }
 
     if (!consentAccepted) {
-      const msg =
-        "Please agree to the Terms of Service and Privacy Policy (RA 10173) to create an account.";
-      setFormError(msg);
-      showSnackbar(msg, "error");
+      showSnackbar(
+        "Please agree to the Terms of Service and Privacy Policy (RA 10173) to create an account.",
+        "error",
+      );
       return;
     }
 
@@ -225,7 +216,6 @@ export default function Register() {
         error.response?.data?.message ||
         error.message ||
         "Unable to continue registration";
-      setFormError(errorMessage);
       showSnackbar(errorMessage, "error");
     } finally {
       setIsLoading(false);
@@ -277,14 +267,15 @@ export default function Register() {
             />
             <Typography
               sx={{
-                fontSize: "1.05rem",
-                fontWeight: 800,
-                letterSpacing: 0.6,
-                color: "#d43e3e",
-                textTransform: "uppercase",
+                display: { xs: "none", sm: "block" },
+                color: "text.primary",
+                fontWeight: "bold",
+                fontSize: { xs: 14, sm: 18, lg: 20 },
+                lineHeight: 1.2,
+                whiteSpace: "nowrap",
               }}
             >
-              Red Nexus
+              RED <span style={{ color: "#ff0000" }}>NEXUS</span>
             </Typography>
           </Box>
 
@@ -387,7 +378,7 @@ export default function Register() {
               px: { xs: 1, md: 0 },
             }}
           >
-            Central Academy of Fine Arts (CAFA)
+            College of Architecture and Fine Arts (CAFA)
           </Typography>
         </Box>
 
@@ -679,12 +670,6 @@ export default function Register() {
                   sx={{ alignItems: "flex-start", mt: 0.25, ml: 0 }}
                 />
 
-                {formError && (
-                  <Alert severity="error" sx={{ borderRadius: 2 }}>
-                    {formError}
-                  </Alert>
-                )}
-
                 <Button
                   type="submit"
                   variant="contained"
@@ -761,7 +746,7 @@ export default function Register() {
                 Privacy Policy
               </Link>
               <Typography sx={{ color: "#7a7a7a", fontSize: "inherit" }}>
-                Red Nexus © 2026
+                Red Nexus © {new Date().getFullYear()}
               </Typography>
             </Box>
           </Box>
