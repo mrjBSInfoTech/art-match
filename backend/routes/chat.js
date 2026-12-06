@@ -502,6 +502,90 @@ router.get("/seller/conversations", authenticateSeller, (req, res) => {
     });
 });
 
+const SELLER_ACCOUNT_SETUP_NOTIFICATION_TYPE = "account_setup";
+const SELLER_ACCOUNT_SETUP_NOTIFICATION_MESSAGE =
+  "Action Required: Please complete your account setup, especially adding a valid email address, in Settings so you can receive announcements, order alerts, and semester password reset notifications.";
+const SELLER_REQUIRED_PROFILE_FIELDS = [
+  "first_name",
+  "last_name",
+  "birthdate",
+  "email",
+  "address",
+  "phone_number",
+  "year_level",
+  "student_number",
+  "course",
+];
+const SELLER_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const syncSellerAccountSetupNotification = async (sellerId) => {
+  const numericSellerId = Number(sellerId);
+  if (!Number.isInteger(numericSellerId) || numericSellerId <= 0) return;
+
+  const [studentRows] = await db.promise().query(
+    `SELECT first_name, last_name, birthdate, email, address,
+            phone_number, year_level, student_number, course
+       FROM student
+      WHERE student_id = ?
+      LIMIT 1`,
+    [numericSellerId],
+  );
+  const student = studentRows[0];
+  if (!student) return;
+
+  const emailValue = String(student.email || "").trim();
+  const hasMissingField = SELLER_REQUIRED_PROFILE_FIELDS.some(
+    (field) => !String(student[field] || "").trim(),
+  );
+  const hasInvalidEmail = !emailValue || !SELLER_EMAIL_PATTERN.test(emailValue);
+  const needsSetupReminder = hasMissingField || hasInvalidEmail;
+
+  const [existingRows] = await db.promise().query(
+    `SELECT notification_id, message
+       FROM account_notifications
+      WHERE role = 'seller'
+        AND account_id = ?
+        AND notification_type = ?
+      ORDER BY notification_id DESC`,
+    [numericSellerId, SELLER_ACCOUNT_SETUP_NOTIFICATION_TYPE],
+  );
+
+  if (!needsSetupReminder) {
+    if (existingRows.length > 0) {
+      await db.promise().query(
+        `DELETE FROM account_notifications
+          WHERE role = 'seller'
+            AND account_id = ?
+            AND notification_type = ?`,
+        [numericSellerId, SELLER_ACCOUNT_SETUP_NOTIFICATION_TYPE],
+      );
+    }
+    return;
+  }
+
+  if (existingRows.length === 0) {
+    await db.promise().query(
+      `INSERT INTO account_notifications (role, account_id, notification_type, message, is_read)
+       VALUES ('seller', ?, ?, ?, FALSE)`,
+      [
+        numericSellerId,
+        SELLER_ACCOUNT_SETUP_NOTIFICATION_TYPE,
+        SELLER_ACCOUNT_SETUP_NOTIFICATION_MESSAGE,
+      ],
+    );
+    return;
+  }
+
+  // Keep only the latest reminder if concurrent requests ever inserted duplicates.
+  if (existingRows.length > 1) {
+    const duplicateIds = existingRows.slice(1).map((row) => row.notification_id);
+    await db.promise().query(
+      "DELETE FROM account_notifications WHERE notification_id IN (?)",
+      [duplicateIds],
+    );
+  }
+};
+
 const fetchAccountNotifications = (role, accountId) =>
   new Promise((resolve, reject) => {
     db.query(
@@ -739,13 +823,16 @@ router.get("/buyer/notifications", authenticateBuyer, requireBuyerAccount, (req,
     });
 });
 
-router.get("/seller/notifications", authenticateSeller, (req, res) => {
-  fetchAccountNotifications("seller", req.user.student_id || req.user.id)
-    .then((rows) => res.json(rows))
-    .catch((error) => {
-      console.error("Seller notification fetch failed:", error);
-      res.status(500).json({ message: "Unable to load notifications" });
-    });
+router.get("/seller/notifications", authenticateSeller, async (req, res) => {
+  const sellerId = req.user.student_id || req.user.id;
+  try {
+    await syncSellerAccountSetupNotification(sellerId);
+    const rows = await fetchAccountNotifications("seller", sellerId);
+    res.json(rows);
+  } catch (error) {
+    console.error("Seller notification fetch failed:", error);
+    res.status(500).json({ message: "Unable to load notifications" });
+  }
 });
 
 router.post(

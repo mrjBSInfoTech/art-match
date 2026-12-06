@@ -3,6 +3,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import db from "../database/db.js";
 import { logAudit } from "./auditLogger.js";
+import { resetStudentPasswordsAndNotify } from "./semesterPasswordReset.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,12 +18,14 @@ const corUploadFolder = path.join(
 export async function runDataRetentionCycle({ logger = console } = {}) {
   let expiredAccountsCount = 0;
   let disposedAccountsCount = 0;
+  let passwordResetSummary = null;
 
-  // 1. Automatically mark student accounts whose expire_date has passed as 'expired'
-  //    and archive their unsold artwork listings.
+  // 1. Automatically mark student accounts whose expire_date has passed as 'expired',
+  //    archive their unsold artwork listings, reset passwords to uppercase last names,
+  //    and notify each student via Gmail.
   try {
     const [dueStudents] = await db.promise().query(
-      `SELECT student_id, student_number
+      `SELECT student_id, student_number, last_name, email
        FROM student
        WHERE account_status = 'active'
          AND expire_date IS NOT NULL
@@ -55,12 +58,18 @@ export async function runDataRetentionCycle({ logger = console } = {}) {
         .catch(() => {});
 
       if (expiredAccountsCount > 0) {
+        passwordResetSummary = await resetStudentPasswordsAndNotify({
+          students: dueStudents,
+          dbExecutor: db.promise(),
+          logger,
+        });
+
         await logAudit({
           action: "AUTO_EXPIRE_STUDENT_ACCOUNTS",
           actor: "SYSTEM_SCHEDULER",
           role: "System",
           status: "SUCCESS",
-          information: `Automatically expired ${expiredAccountsCount} student account(s) past their semester expiration date and archived unsold listings (RA 10173 Retention Policy).`,
+          information: `Automatically expired ${expiredAccountsCount} student account(s), archived unsold listings, reset ${passwordResetSummary.passwordsReset} password(s) to uppercase last names, and sent ${passwordResetSummary.emailsSent} Gmail notification(s).`,
         }).catch(() => {});
       }
     }
@@ -133,11 +142,12 @@ export async function runDataRetentionCycle({ logger = console } = {}) {
   return {
     expiredAccountsCount,
     disposedAccountsCount,
+    passwordResetSummary,
   };
 }
 
 export function startDataRetentionScheduler({
-  intervalMs = 6 * 60 * 60 * 1000,
+  intervalMs = 15 * 60 * 1000,
   logger = console,
 } = {}) {
   let running = false;

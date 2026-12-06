@@ -77,6 +77,30 @@ const normalizeDateInput = (value) => {
   return Number.isNaN(date.valueOf()) ? "" : date.toISOString().slice(0, 10);
 };
 
+const EMAIL_REGEX =
+  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
+
+const validateEmail = (value) => {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "Email address is required.";
+  if (/\s/.test(trimmed)) return "Email address cannot contain spaces.";
+  if (trimmed.length > 254) return "Email address is too long.";
+  const [localPart] = trimmed.split("@");
+  if (
+    !localPart ||
+    localPart.length > 64 ||
+    localPart.startsWith(".") ||
+    localPart.endsWith(".") ||
+    localPart.includes("..")
+  ) {
+    return "Please enter a valid email address (e.g., name@example.com).";
+  }
+  if (!EMAIL_REGEX.test(trimmed)) {
+    return "Please enter a valid email address (e.g., name@example.com).";
+  }
+  return "";
+};
+
 export default function Settings() {
   const theme = useTheme();
   const navigate = useNavigate();
@@ -111,6 +135,7 @@ export default function Settings() {
     accountInformationValidationError,
     setAccountInformationValidationError,
   ] = useState("");
+  const [emailTouched, setEmailTouched] = useState(false);
   const [savingAccountInformation, setSavingAccountInformation] =
     useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
@@ -152,6 +177,7 @@ export default function Settings() {
         ]),
       );
       setAccountInformation(nextInformation);
+      setEmailTouched(false);
       setAccountInformationError("");
     } catch (error) {
       setAccountInformationError(
@@ -227,7 +253,10 @@ export default function Settings() {
     setAccountInformationValidationError("");
   };
 
+  const emailError = emailTouched ? validateEmail(accountInformation.email) : "";
+
   const handleSaveAccountInformation = () => {
+    setEmailTouched(true);
     const sellerId = localStorage.getItem("seller_student_id");
     if (!sellerId) {
       setAccountInformationValidationError(
@@ -244,6 +273,11 @@ export default function Settings() {
       setAccountInformationValidationError(
         `Complete these fields before saving: ${missingFields.join(", ")}.`,
       );
+      return;
+    }
+    const emailValidationError = validateEmail(accountInformation.email);
+    if (emailValidationError) {
+      setAccountInformationValidationError(emailValidationError);
       return;
     }
 
@@ -293,6 +327,7 @@ export default function Settings() {
       });
       setPasswordDialogOpen(false);
       setConfirmationPassword("");
+      setEmailTouched(false);
       window.dispatchEvent(new Event("seller-profile-updated"));
       setAccountInformationError("");
       setAccountInformationValidationError("");
@@ -782,8 +817,12 @@ export default function Settings() {
                   label="Email"
                   name="email"
                   type="email"
+                  autoComplete="email"
                   value={accountInformation.email}
                   onChange={handleAccountInformationChange}
+                  onBlur={() => setEmailTouched(true)}
+                  error={Boolean(emailError)}
+                  helperText={emailError}
                   required
                   size="small"
                   disabled={

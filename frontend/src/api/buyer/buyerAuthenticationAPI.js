@@ -35,6 +35,75 @@ export const registerUser = async (formData) => {
   }
 };
 
+export const checkBuyerRegistration = async (formData) => {
+  try {
+    const res = await api.post("/register/check", formData);
+    return res.data;
+  } catch (error) {
+    handleError(error);
+  }
+};
+
+export const sendBuyerRegistrationOtp = async ({
+  email,
+  username = "",
+  first_name = "",
+}) => {
+  try {
+    const res = await api.post(
+      "/register/send-otp",
+      { email, username, first_name },
+      { timeout: 30000 },
+    );
+    return res.data;
+  } catch (error) {
+    handleError(error);
+  }
+};
+
+export const verifyBuyerRegistrationOtp = async (payload) => {
+  try {
+    const res = await api.post("/register/verify", payload, { timeout: 20000 });
+    return res.data;
+  } catch (error) {
+    handleError(error);
+  }
+};
+
+export const sendBuyerForgotPasswordOtp = async (email) => {
+  try {
+    const res = await api.post(
+      "/forgot-password/send-otp",
+      { email },
+      { timeout: 30000 },
+    );
+    return res.data;
+  } catch (error) {
+    handleError(error);
+  }
+};
+
+export const verifyBuyerForgotPasswordOtp = async ({ email, otp }) => {
+  try {
+    const res = await api.post("/forgot-password/verify-otp", { email, otp });
+    return res.data;
+  } catch (error) {
+    handleError(error);
+  }
+};
+
+export const resetBuyerForgotPassword = async ({ resetToken, newPassword }) => {
+  try {
+    const res = await api.post("/forgot-password/reset", {
+      resetToken,
+      newPassword,
+    });
+    return res.data;
+  } catch (error) {
+    handleError(error);
+  }
+};
+
 // LOGIN
 export const loginUser = async ({ username, password }) => {
   try {

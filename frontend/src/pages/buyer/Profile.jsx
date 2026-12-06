@@ -29,6 +29,30 @@ function SlideTransition(props) {
   return <Slide {...props} direction="up" />;
 }
 
+const EMAIL_REGEX =
+  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
+
+const validateEmail = (value) => {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "Email address is required.";
+  if (/\s/.test(trimmed)) return "Email address cannot contain spaces.";
+  if (trimmed.length > 254) return "Email address is too long.";
+  const [localPart] = trimmed.split("@");
+  if (
+    !localPart ||
+    localPart.length > 64 ||
+    localPart.startsWith(".") ||
+    localPart.endsWith(".") ||
+    localPart.includes("..")
+  ) {
+    return "Please enter a valid email address (e.g., name@example.com).";
+  }
+  if (!EMAIL_REGEX.test(trimmed)) {
+    return "Please enter a valid email address (e.g., name@example.com).";
+  }
+  return "";
+};
+
 export default function Profile() {
   const theme = useTheme();
   const [loading, setLoading] = useState(true);
@@ -42,6 +66,7 @@ export default function Profile() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [emailTouched, setEmailTouched] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [profileImage, setProfileImage] = useState("");
 
@@ -50,6 +75,7 @@ export default function Profile() {
     setFirstName(profile.first_name || "");
     setLastName(profile.last_name || "");
     setEmail(profile.email || "");
+    setEmailTouched(false);
     setPhoneNumber(profile.phone_number || "");
     setProfileImage(profile.profile_image || "");
     cacheBuyerProfile(profile);
@@ -74,10 +100,28 @@ export default function Profile() {
     loadProfile();
   }, []);
 
+  const emailError = emailTouched ? validateEmail(email) : "";
+
   const handleSave = async (event) => {
     event.preventDefault();
+    setEmailTouched(true);
     setError("");
     setSuccess("");
+    if (
+      !firstName.trim() ||
+      !lastName.trim() ||
+      !email.trim() ||
+      !phoneNumber.trim() ||
+      !username.trim()
+    ) {
+      setError("Please fill in all required fields.");
+      return;
+    }
+    const emailValidationError = validateEmail(email);
+    if (emailValidationError) {
+      setError(emailValidationError);
+      return;
+    }
     setPendingProfile({
       username: username.trim(), first_name: firstName.trim(),
       last_name: lastName.trim(), email: email.trim(), phone_number: phoneNumber.trim(),
@@ -260,6 +304,7 @@ export default function Profile() {
           <Box
             component="form"
             onSubmit={handleSave}
+            noValidate
             sx={{
               p: { xs: 2.5, sm: 3.5 },
               border: "1px solid",
@@ -319,8 +364,12 @@ export default function Profile() {
                 fullWidth
                 label="Email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
+                onBlur={() => setEmailTouched(true)}
+                error={Boolean(emailError)}
+                helperText={emailError}
                 required
                 disabled={loading || saving}
                 InputProps={{

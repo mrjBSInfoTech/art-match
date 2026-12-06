@@ -48,6 +48,30 @@ const toBoolean = (value) =>
   value === 1 ||
   ["1", "true"].includes(String(value).toLowerCase());
 
+const EMAIL_REGEX =
+  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
+
+const validateEmail = (value) => {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "Email address is required.";
+  if (/\s/.test(trimmed)) return "Email address cannot contain spaces.";
+  if (trimmed.length > 254) return "Email address is too long.";
+  const [localPart] = trimmed.split("@");
+  if (
+    !localPart ||
+    localPart.length > 64 ||
+    localPart.startsWith(".") ||
+    localPart.endsWith(".") ||
+    localPart.includes("..")
+  ) {
+    return "Please enter a valid email address (e.g., name@example.com).";
+  }
+  if (!EMAIL_REGEX.test(trimmed)) {
+    return "Please enter a valid email address (e.g., name@example.com).";
+  }
+  return "";
+};
+
 export default function AdminForm({
   open,
   handleClose,
@@ -57,6 +81,7 @@ export default function AdminForm({
   const theme = useTheme();
   const isEditMode = Boolean(selectedAdmin);
   const [formData, setFormData] = useState(emptyForm);
+  const [emailTouched, setEmailTouched] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -75,6 +100,7 @@ export default function AdminForm({
       can_promote: toBoolean(selectedAdmin?.can_promote),
       can_demote: toBoolean(selectedAdmin?.can_demote),
     });
+    setEmailTouched(false);
     setError("");
   }, [open, selectedAdmin]);
 
@@ -122,13 +148,21 @@ export default function AdminForm({
     setError("");
   };
 
+  const emailError = emailTouched ? validateEmail(formData.email) : "";
+
   const handleSubmit = async () => {
+    setEmailTouched(true);
     if (
       ["username", "first_name", "last_name", "email"].some(
         (field) => !formData[field].trim(),
       )
     ) {
       setError("Please fill in all required fields.");
+      return;
+    }
+    const emailValidationError = validateEmail(formData.email);
+    if (emailValidationError) {
+      setError(emailValidationError);
       return;
     }
     if (!isEditMode && !formData.password.trim()) {
@@ -148,7 +182,11 @@ export default function AdminForm({
 
     setLoading(true);
     try {
-      await onSubmit({ ...formData, password: formData.password.trim() });
+      await onSubmit({
+        ...formData,
+        email: formData.email.trim(),
+        password: formData.password.trim(),
+      });
       handleClose();
     } catch (submitError) {
       setError(submitError.message || "Unable to save admin account.");
@@ -273,6 +311,9 @@ export default function AdminForm({
             autoComplete="email"
             value={formData.email}
             onChange={handleChange}
+            onBlur={() => setEmailTouched(true)}
+            error={Boolean(emailError)}
+            helperText={emailError}
             disabled={loading}
             required
           />

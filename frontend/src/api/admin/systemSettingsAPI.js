@@ -25,9 +25,22 @@ export const fetchAccountExpirationDate = async () => {
   }
 };
 
-export const saveAccountExpirationDate = async (date) => {
+export const saveAccountExpirationDate = async (date, password) => {
   try {
-    const response = await api.put("/account-expiration", { date });
+    const response = await api.put("/account-expiration", { date, password });
+    return response.data;
+  } catch (error) {
+    throwApiError(error);
+  }
+};
+
+export const resetSemesterSellerPasswords = async (password) => {
+  try {
+    const response = await api.post(
+      "/account-expiration/reset-passwords",
+      { password },
+      { timeout: 0 },
+    );
     return response.data;
   } catch (error) {
     throwApiError(error);

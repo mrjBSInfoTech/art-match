@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Alert,
   Box,
@@ -40,12 +41,15 @@ const getNotificationTypeLabel = (notificationType) => {
       return "Account alert";
     case "artwork_status":
       return "Artwork review";
+    case "account_setup":
+      return "Account Setup Reminder";
     default:
       return "Account update";
   }
 };
 
 export default function SellerNotifications() {
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -154,6 +158,22 @@ export default function SellerNotifications() {
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                       {notification.message}
                     </Typography>
+                    {notification.notification_type === "account_setup" && (
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="error"
+                        onClick={() => navigate("/seller/settings")}
+                        sx={{
+                          mt: 1.5,
+                          borderRadius: 1.5,
+                          textTransform: "none",
+                          fontWeight: 700,
+                        }}
+                      >
+                        Go to Settings
+                      </Button>
+                    )}
                   </Box>
 
                   <Stack alignItems={{ xs: "flex-start", sm: "flex-end" }} spacing={1}>

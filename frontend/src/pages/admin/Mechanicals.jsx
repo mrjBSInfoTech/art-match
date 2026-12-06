@@ -1,50 +1,36 @@
-import { useEffect, useState, useCallback, forwardRef } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   Alert,
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Paper,
   Slide,
+  Snackbar,
   Stack,
   TextField,
   Typography,
-  Chip,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import BackupIcon from "@mui/icons-material/Backup";
 import UploadFileRoundedIcon from "@mui/icons-material/UploadFileRounded";
-import CloseIcon from "@mui/icons-material/Close";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import CloudDownloadOutlinedIcon from "@mui/icons-material/CloudDownloadOutlined";
+import MarkEmailReadOutlinedIcon from "@mui/icons-material/MarkEmailReadOutlined";
 import { Helmet } from "react-helmet-async";
 import ConnectionErrorPanel from "../../components/admin/ConnectionErrorPanel";
 import AdminLoadingPanel from "../../components/admin/AdminLoadingPanel";
+import MechanicalReset from "../../components/admin/Mechanicals/MechanicalReset";
+import MechanicalBackup from "../../components/admin/Mechanicals/MechanicalBackup";
+import MechanicalConfirm from "../../components/admin/Mechanicals/MechanicalConfirm";
 import {
   fetchAccountExpirationDate,
   downloadSystemBackup,
   importSystemBackup,
+  resetSemesterSellerPasswords,
   saveAccountExpirationDate,
 } from "../../api/admin/systemSettingsAPI";
-
-const Transition = forwardRef(function Transition(props, ref) {
-  return (
-    <Slide
-      direction="up"
-      ref={ref}
-      {...props}
-      timeout={500}
-      easing={{
-        enter: "cubic-bezier(0.4, 0, 0.2, 1)",
-        exit: "ease-out",
-      }}
-    />
-  );
-});
+import { verifyPassword } from "../../api/admin/adminAuthenticationAPI";
 
 const getTodayDateValue = () => {
   const today = new Date();
@@ -55,16 +41,31 @@ const getTodayDateValue = () => {
 
 const MAX_BACKUP_SIZE_MB = 2048;
 
+function SlideTransition(props) {
+  return <Slide {...props} direction="up" />;
+}
+
 export default function Mechanicals() {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
 
   const [expirationDate, setExpirationDate] = useState("");
+  const [savedExpirationDate, setSavedExpirationDate] = useState("");
+  const [mailerConfigured, setMailerConfigured] = useState(true);
   const [loadingExpiration, setLoadingExpiration] = useState(true);
   const [expirationLoaded, setExpirationLoaded] = useState(false);
   const [savingExpiration, setSavingExpiration] = useState(false);
+  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+  const [resettingPasswords, setResettingPasswords] = useState(false);
+  const [verifyingResetPassword, setVerifyingResetPassword] = useState(false);
+  const [verifiedResetPassword, setVerifiedResetPassword] = useState("");
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetPasswordConfirmOpen, setResetPasswordConfirmOpen] =
+    useState(false);
   const [expirationError, setExpirationError] = useState("");
-  const [expirationNotice, setExpirationNotice] = useState("");
+  const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarSeverity, setSnackbarSeverity] = useState("success");
 
   const [creatingBackup, setCreatingBackup] = useState(false);
   const [backupError, setBackupError] = useState("");
@@ -89,12 +90,37 @@ export default function Mechanicals() {
       : "0 4px 20px rgba(15, 23, 42, 0.04)",
   };
 
+  const showSnackbar = (message, severity = "success") => {
+    setSnackbarMessage(message);
+    setSnackbarSeverity(severity);
+    setSnackbarOpen(true);
+  };
+
+  const closeSnackbar = (event, reason) => {
+    if (reason === "clickaway") return;
+    setSnackbarOpen(false);
+  };
+
+  const getSeverityColor = (severity) => {
+    switch (severity) {
+      case "success":
+        return "success.light";
+      case "error":
+        return "error.light";
+      default:
+        return "primary.light";
+    }
+  };
+
   const loadExpiration = useCallback(async () => {
     try {
       setLoadingExpiration(true);
       setExpirationError("");
-      const { date } = await fetchAccountExpirationDate();
+      const { date, mailerConfigured: hasMailer } =
+        await fetchAccountExpirationDate();
       setExpirationDate(date || "");
+      setSavedExpirationDate(date || "");
+      setMailerConfigured(hasMailer !== false);
       setExpirationLoaded(true);
     } catch (error) {
       setExpirationError(error.message || "Unable to load expiration date.");
@@ -107,23 +133,58 @@ export default function Mechanicals() {
     loadExpiration();
   }, [loadExpiration]);
 
-  const handleSaveExpiration = async (event) => {
+  const handleSaveExpiration = (event) => {
     event.preventDefault();
     if (!expirationDate) {
-      setExpirationError("Choose an expiration date.");
-      setExpirationNotice("");
+      showSnackbar("Choose an expiration date.", "error");
       return;
     }
+    setSaveConfirmOpen(true);
+  };
+
+  const handleConfirmSaveExpiration = async (password) => {
     try {
       setSavingExpiration(true);
-      setExpirationError("");
-      setExpirationNotice("");
-      await saveAccountExpirationDate(expirationDate);
-      setExpirationNotice("Shared expiration date updated successfully.");
-    } catch (error) {
-      setExpirationError(error.message || "Unable to save expiration date.");
+      await saveAccountExpirationDate(expirationDate, password);
+      setSavedExpirationDate(expirationDate);
+      setSaveConfirmOpen(false);
+      showSnackbar("Shared expiration date updated successfully.", "success");
     } finally {
       setSavingExpiration(false);
+    }
+  };
+
+  const handleVerifyResetPassword = async (password) => {
+    try {
+      setVerifyingResetPassword(true);
+      await verifyPassword(password);
+      setVerifiedResetPassword(password);
+      setResetPasswordConfirmOpen(false);
+      setResetConfirmOpen(true);
+    } finally {
+      setVerifyingResetPassword(false);
+    }
+  };
+
+  const handleResetSemesterPasswords = async () => {
+    try {
+      setResettingPasswords(true);
+      const result = await resetSemesterSellerPasswords(verifiedResetPassword);
+      setResetConfirmOpen(false);
+      setVerifiedResetPassword("");
+      showSnackbar(
+        result?.summary?.mailerConfigured === false
+          ? "Seller passwords reset (Gmail not configured)."
+          : "Seller passwords reset and Gmail notifications sent.",
+        "success",
+      );
+    } catch (error) {
+      showSnackbar(
+        error.message || "Unable to reset seller passwords right now.",
+        "error",
+      );
+    } finally {
+      setResettingPasswords(false);
     }
   };
 
@@ -302,71 +363,108 @@ export default function Mechanicals() {
               <CalendarMonthOutlinedIcon sx={{ fontSize: 22 }} />
             </Box>
             <Box>
-              <Typography variant="subtitle1" fontWeight={700}>
-                Reactivation Time Frame &amp; Semester Expiration
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Set the shared semester expiration date for student artist
-                accounts across ArtMatch
-              </Typography>
+                <Typography variant="subtitle1" fontWeight={700}>
+                  Reactivation Time Frame &amp; Semester Expiration
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Set the shared semester expiration date for student artist
+                  accounts across ArtMatch. When expiration starts, seller
+                  passwords automatically reset to their uppercase last names
+                  and login instructions are emailed to their Gmail addresses.
+                </Typography>
+              </Box>
             </Box>
-          </Box>
 
-          <Box component="form" onSubmit={handleSaveExpiration} noValidate>
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: { xs: "column", sm: "row" },
-                alignItems: { xs: "stretch", sm: "center" },
-                gap: 2,
-                justifyContent: "space-between",
-              }}
-            >
-              <TextField
-                label="Shared Expiration Date"
-                type="date"
-                size="small"
-                value={expirationDate}
-                onChange={(e) => setExpirationDate(e.target.value)}
-                slotProps={{
-                  htmlInput: { min: getTodayDateValue() },
-                  inputLabel: { shrink: true },
-                }}
-                helperText="Accounts remain active through this date"
-                disabled={loadingExpiration || savingExpiration}
-                sx={{ minWidth: 260 }}
-              />
-              <Button
-                type="submit"
-                variant="contained"
-                disabled={loadingExpiration || savingExpiration}
+            <Box component="form" onSubmit={handleSaveExpiration} noValidate>
+              <Box
                 sx={{
-                  borderRadius: 2,
-                  px: 3,
-                  py: 1,
-                  bgcolor: "#ef3340",
-                  color: "#fff",
-                  textTransform: "none",
-                  fontWeight: 700,
+                  display: "flex",
+                  flexDirection: { xs: "column", sm: "row" },
+                  alignItems: { xs: "stretch", sm: "center" },
+                  gap: 2,
+                  justifyContent: "space-between",
                 }}
               >
-                {savingExpiration ? "Saving..." : "Save Expiration Date"}
-              </Button>
-              {loadingExpiration && (
-                <CircularProgress size={24} sx={{ color: "#ef3340" }} />
-              )}
-            </Box>
+                <TextField
+                  label="Shared Expiration Date"
+                  type="date"
+                  size="small"
+                  value={expirationDate}
+                  onChange={(e) => setExpirationDate(e.target.value)}
+                  slotProps={{
+                    htmlInput: { min: getTodayDateValue() },
+                    inputLabel: { shrink: true },
+                  }}
+                  helperText="Accounts remain active through this date"
+                  disabled={loadingExpiration || savingExpiration || resettingPasswords}
+                  sx={{ minWidth: 260 }}
+                />
+                <Stack
+                  direction={{ xs: "column", sm: "row" }}
+                  spacing={1.25}
+                  alignItems={{ xs: "stretch", sm: "center" }}
+                >
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    color="error"
+                    startIcon={
+                      resettingPasswords ? (
+                        <CircularProgress size={16} color="inherit" />
+                      ) : (
+                        <MarkEmailReadOutlinedIcon />
+                      )
+                    }
+                    onClick={() => {
+                      setVerifiedResetPassword("");
+                      setResetPasswordConfirmOpen(true);
+                    }}
+                    disabled={
+                      loadingExpiration || savingExpiration || resettingPasswords
+                    }
+                    sx={{
+                      borderRadius: 2,
+                      px: 2.25,
+                      py: 1,
+                      textTransform: "none",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {resettingPasswords
+                      ? "Resetting & Emailing..."
+                      : "Reset Passwords & Notify via Gmail"}
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    disabled={
+                      loadingExpiration || savingExpiration || resettingPasswords
+                    }
+                    sx={{
+                      borderRadius: 2,
+                      px: 3,
+                      py: 1,
+                      bgcolor: "#ef3340",
+                      color: "#fff",
+                      textTransform: "none",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {savingExpiration ? "Saving..." : "Save Expiration Date"}
+                  </Button>
+                </Stack>
+                {loadingExpiration && (
+                  <CircularProgress size={24} sx={{ color: "#ef3340" }} />
+                )}
+              </Box>
 
-            {expirationError && (
-              <Alert severity="error" sx={{ mt: 2, borderRadius: 2 }}>
-                {expirationError}
-              </Alert>
-            )}
-            {expirationNotice && (
-              <Alert severity="success" sx={{ mt: 2, borderRadius: 2 }}>
-                {expirationNotice}
-              </Alert>
-            )}
+              {!mailerConfigured && (
+                <Alert severity="warning" sx={{ mt: 2, borderRadius: 2 }}>
+                  Gmail notifications are not yet configured on the server
+                  (missing GMAIL_USER / GMAIL_APP_PASSWORD). Passwords will
+                  still reset, but emails will not be sent until configured.
+                </Alert>
+              )}
           </Box>
         </Paper>
 
@@ -483,141 +581,100 @@ export default function Mechanicals() {
         </Paper>
       </Stack>
 
+      {/* Expiration Date Update Confirmation Dialog */}
+      <MechanicalConfirm
+        open={saveConfirmOpen}
+        handleClose={() => setSaveConfirmOpen(false)}
+        onConfirm={handleConfirmSaveExpiration}
+        currentDate={savedExpirationDate}
+        newDate={expirationDate}
+        submitting={savingExpiration}
+      />
+
+      {/* Step 1: Admin Password Confirmation before Semester Password Reset */}
+      <MechanicalConfirm
+        open={resetPasswordConfirmOpen}
+        handleClose={() => setResetPasswordConfirmOpen(false)}
+        onConfirm={handleVerifyResetPassword}
+        submitting={verifyingResetPassword}
+        message="Enter your current password to continue to resetting all student/seller passwords and sending Gmail notifications."
+        helperText="Verify your admin password first before confirming the password reset."
+        confirmLabel="Verify & Continue"
+        busyLabel="Verifying…"
+      />
+
+      {/* Step 2: Semester Password Reset & Gmail Confirmation Dialog */}
+      <MechanicalReset
+        open={resetConfirmOpen}
+        handleClose={() => {
+          setResetConfirmOpen(false);
+          setVerifiedResetPassword("");
+        }}
+        onConfirm={handleResetSemesterPasswords}
+        loading={resettingPasswords}
+      />
+
       {/* Backup Import / Export Confirmation Dialog */}
-      <Dialog
+      <MechanicalBackup
         open={importDialogOpen}
-        onClose={() => {
-          if (!creatingBackup && !importingBackup) {
-            setImportDialogOpen(false);
-            setBackupPassword("");
-            setBackupAction("");
-          }
+        handleClose={() => {
+          setImportDialogOpen(false);
+          setBackupPassword("");
+          setBackupAction("");
         }}
-        TransitionComponent={Transition}
-        keepMounted
-        PaperProps={{
-          sx: {
-            width: "min(100% - 24px, 470px)",
-            maxWidth: "470px",
-            borderRadius: 3,
-            overflow: "hidden",
-            backgroundColor: theme.palette.background.paper,
-          },
+        action={backupAction}
+        file={backupFile}
+        password={backupPassword}
+        onPasswordChange={(e) => {
+          setBackupPassword(e.target.value);
+          setBackupError("");
         }}
+        error={backupError}
+        loading={creatingBackup || importingBackup}
+        onConfirm={
+          backupAction === "export" ? handleDownloadBackup : handleImportBackup
+        }
+      />
+
+      <Snackbar
+        open={snackbarOpen}
+        autoHideDuration={3000}
+        onClose={closeSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        TransitionComponent={SlideTransition}
       >
-        <DialogTitle
+        <Alert
+          onClose={closeSnackbar}
+          severity={snackbarSeverity}
+          variant="filled"
           sx={{
-            display: "flex",
+            width: { xs: 280, sm: 360 },
+            minHeight: 48,
+            borderRadius: 2,
+            boxShadow: "0 10px 28px rgba(15, 23, 42, 0.18)",
+            backgroundColor: getSeverityColor(snackbarSeverity),
+            color: "#fff",
             alignItems: "center",
-            gap: 0.75,
-            px: 2.5,
-            py: 1.75,
-            color: theme.palette.text.primary,
-            fontSize: 16,
-            fontWeight: 700,
-            borderBottom: `1px solid ${theme.palette.divider}`,
+            "& .MuiAlert-icon": {
+              color: "#fff",
+              mr: 1,
+            },
+            "& .MuiAlert-message": {
+              fontWeight: 600,
+              fontSize: 14,
+              display: "flex",
+              alignItems: "center",
+            },
+            "& .MuiAlert-action": {
+              alignItems: "center",
+              paddingLeft: 1,
+              color: "#fff",
+            },
           }}
         >
-          <BackupIcon sx={{ color: "#ef3340", fontSize: 20 }} />
-          {backupAction === "export"
-            ? "Export System Backup"
-            : "Confirm Backup Restoration"}
-          <Button
-            aria-label="Close"
-            onClick={() => setImportDialogOpen(false)}
-            disabled={creatingBackup || importingBackup}
-            sx={{
-              minWidth: 28,
-              width: 28,
-              height: 28,
-              ml: "auto",
-              p: 0,
-              color: theme.palette.text.secondary,
-            }}
-          >
-            <CloseIcon sx={{ fontSize: 18 }} />
-          </Button>
-        </DialogTitle>
-        <DialogContent dividers sx={{ px: 3, py: 2.5 }}>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {backupAction === "export"
-              ? "Confirm your admin master credentials to export a complete system snapshot containing active database collections and uploaded portfolios."
-              : "Restoring an archive overwrites existing database state and restores uploaded media. Only proceed with trusted ArtMatch system backups."}
-          </Typography>
-
-          {backupFile && (
-            <Chip
-              label={`Selected File: ${backupFile.name}`}
-              size="small"
-              sx={{ mb: 2, fontWeight: 600 }}
-            />
-          )}
-
-          <TextField
-            autoFocus
-            fullWidth
-            required
-            type="password"
-            label="Admin Master Password"
-            value={backupPassword}
-            onChange={(e) => {
-              setBackupPassword(e.target.value);
-              setBackupError("");
-            }}
-            size="small"
-            autoComplete="current-password"
-          />
-
-          {backupError && (
-            <Alert severity="error" sx={{ mt: 2, borderRadius: 2 }}>
-              {backupError}
-            </Alert>
-          )}
-        </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button
-            onClick={() => setImportDialogOpen(false)}
-            disabled={creatingBackup || importingBackup}
-            color="inherit"
-            sx={{ textTransform: "none", color: "text.secondary" }}
-          >
-            Cancel
-          </Button>
-          <Button
-            color={backupAction === "export" ? "primary" : "error"}
-            variant="contained"
-            onClick={
-              backupAction === "export"
-                ? handleDownloadBackup
-                : handleImportBackup
-            }
-            disabled={
-              creatingBackup || importingBackup || !backupPassword.trim()
-            }
-            sx={{
-              borderRadius: 1.5,
-              px: 2.5,
-              textTransform: "none",
-              fontWeight: 700,
-              ...(backupAction === "export"
-                ? {
-                    color: "#fff",
-                    bgcolor: "#ef3340",
-                    "&:hover": { bgcolor: "#d62835" },
-                  }
-                : {}),
-            }}
-          >
-            {backupAction === "export"
-              ? creatingBackup
-                ? "Preparing..."
-                : "Export Backup"
-              : importingBackup
-                ? "Restoring..."
-                : "Replace & Restore"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+          {snackbarMessage}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

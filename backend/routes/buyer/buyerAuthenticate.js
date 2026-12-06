@@ -20,6 +20,13 @@ import {
   safeWebpFilename,
   replaceUploadWithSafeWebp,
 } from "../../utils/safeImageUpload.js";
+import {
+  createAndSendBuyerOtp,
+  ensureBuyerOtpTable,
+  isValidEmailAddress,
+  normalizeEmail,
+  verifyBuyerOtp,
+} from "../../utils/buyerOtp.js";
 
 const router = express.Router();
 
@@ -139,6 +146,398 @@ router.post("/register", authRateLimiter, (req, res) => {
       res.status(201).json({ message: "User registered successfully" });
     },
   );
+});
+
+// Pre-check registration details before moving to OTP confirmation
+router.post("/register/check", authRateLimiter, async (req, res) => {
+  const username = String(req.body?.username || "").trim();
+  const first_name = String(req.body?.first_name || "").trim();
+  const last_name = String(req.body?.last_name || "").trim();
+  const email = normalizeEmail(req.body?.email);
+  const phone_number = String(req.body?.phone_number || "").trim();
+  const password = String(req.body?.password || "");
+  const isConsentAccepted =
+    req.body?.consent_accepted === true ||
+    req.body?.consent_accepted === "true" ||
+    req.body?.consent_accepted === 1 ||
+    req.body?.consent_accepted === "1";
+
+  if (!username || !first_name || !last_name || !email || !phone_number || !password) {
+    return res.status(400).json({ message: "All fields are required." });
+  }
+  if (!isValidEmailAddress(email)) {
+    return res.status(400).json({ message: "Please enter a valid email address." });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ message: "Password must be at least 6 characters." });
+  }
+  if (!isConsentAccepted) {
+    return res.status(400).json({
+      message:
+        "You must agree to the Terms of Service and Privacy Policy to create an account.",
+    });
+  }
+
+  try {
+    const [existing] = await db
+      .promise()
+      .query(
+        "SELECT username, email FROM customer WHERE username = ? OR LOWER(email) = ? LIMIT 1",
+        [username, email],
+      );
+    if (existing.length > 0) {
+      if (String(existing[0].username || "").toLowerCase() === username.toLowerCase()) {
+        return res.status(409).json({ message: "Username already exists." });
+      }
+      return res.status(409).json({ message: "Email address is already registered." });
+    }
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Registration pre-check error:", error);
+    return res.status(500).json({ message: "Unable to validate registration details." });
+  }
+});
+
+// Generate and send 5-minute OTP for new buyer registration
+router.post("/register/send-otp", authRateLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  const username = String(req.body?.username || "").trim();
+  const first_name = String(req.body?.first_name || "").trim();
+
+  if (!isValidEmailAddress(email)) {
+    return res.status(400).json({ message: "Please enter a valid email address." });
+  }
+
+  try {
+    const [existing] = await db
+      .promise()
+      .query(
+        username
+          ? "SELECT username, email FROM customer WHERE username = ? OR LOWER(email) = ? LIMIT 1"
+          : "SELECT username, email FROM customer WHERE LOWER(email) = ? LIMIT 1",
+        username ? [username, email] : [email],
+      );
+
+    if (existing.length > 0) {
+      if (
+        username &&
+        String(existing[0].username || "").toLowerCase() === username.toLowerCase()
+      ) {
+        return res.status(409).json({ message: "Username already exists." });
+      }
+      return res.status(409).json({ message: "Email address is already registered." });
+    }
+
+    const result = await createAndSendBuyerOtp({
+      email,
+      purpose: "register",
+      recipientName: first_name,
+    });
+
+    return res.json({
+      message: "Verification OTP sent to your email. Valid for 5 minutes.",
+      expiresInSeconds: result.expiresInSeconds,
+      resendCooldownSeconds: result.resendCooldownSeconds,
+    });
+  } catch (error) {
+    console.error("Registration OTP send failed:", error.message || error);
+    return res.status(error.status || 500).json({
+      message: error.message || "Unable to send OTP right now.",
+      ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
+    });
+  }
+});
+
+// Verify 5-minute OTP, create buyer account, and sign them in
+router.post("/register/verify", authRateLimiter, async (req, res) => {
+  const username = String(req.body?.username || "").trim();
+  const first_name = String(req.body?.first_name || "").trim();
+  const last_name = String(req.body?.last_name || "").trim();
+  const email = normalizeEmail(req.body?.email);
+  const phone_number = String(req.body?.phone_number || "").trim();
+  const password = String(req.body?.password || "");
+  const otp = String(req.body?.otp || "").trim();
+  const isConsentAccepted =
+    req.body?.consent_accepted === true ||
+    req.body?.consent_accepted === "true" ||
+    req.body?.consent_accepted === 1 ||
+    req.body?.consent_accepted === "1";
+
+  if (!username || !first_name || !last_name || !email || !phone_number || !password) {
+    return res.status(400).json({ message: "All registration fields are required." });
+  }
+  if (!isValidEmailAddress(email)) {
+    return res.status(400).json({ message: "Please enter a valid email address." });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ message: "Password must be at least 6 characters." });
+  }
+  if (!isConsentAccepted) {
+    return res.status(400).json({
+      message:
+        "You must agree to the Terms of Service and Privacy Policy to create an account.",
+    });
+  }
+
+  try {
+    await verifyBuyerOtp({
+      email,
+      purpose: "register",
+      otp,
+      consume: true,
+    });
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const policyVersion =
+      String(req.body?.consent_version || "1.0")
+        .trim()
+        .slice(0, 20) || "1.0";
+
+    const [insertResult] = await db.promise().query(
+      `INSERT INTO customer
+         (username, first_name, last_name, email, phone_number, profile_image, password, consent_given_at, consent_version)
+       VALUES (?, ?, ?, ?, ?, 'profile.jpg', ?, CURRENT_TIMESTAMP, ?)`,
+      [
+        username,
+        first_name,
+        last_name,
+        email,
+        phone_number,
+        hashedPassword,
+        policyVersion,
+      ],
+    );
+
+    const customerId = insertResult.insertId;
+    const token = jwt.sign(
+      {
+        id: customerId,
+        customer_id: customerId,
+        username,
+        role: "buyer",
+      },
+      getJwtSecret(),
+      { expiresIn: "1d", algorithm: "HS256" },
+    );
+
+    res.cookie("buyer_token", token, getAuthCookieOptions());
+
+    logAudit({
+      action: "REGISTER_CONSENT",
+      actor: username,
+      role: "Customer",
+      status: "SUCCESS",
+      information: `Buyer verified email OTP, registered, and accepted Privacy Policy v${policyVersion}`,
+    }).catch(() => {});
+
+    return res.status(201).json({
+      success: true,
+      message: "Account verified and created successfully.",
+      token,
+      customer_id: customerId,
+      username,
+      first_name,
+      last_name,
+      email,
+      phone_number,
+      profile_image: "profile.jpg",
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        message: "Username or email address is already registered.",
+      });
+    }
+    console.error("Registration OTP verification failed:", error.message || error);
+    return res.status(error.status || 500).json({
+      message: error.message || "Unable to complete registration right now.",
+    });
+  }
+});
+
+// Forgot password Step 1: generate and send 5-minute OTP to registered buyer email
+router.post("/forgot-password/send-otp", authRateLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+
+  if (!isValidEmailAddress(email)) {
+    return res.status(400).json({ message: "Please enter a valid email address." });
+  }
+
+  try {
+    const [rows] = await db.promise().query(
+      `SELECT c.customer_id, c.first_name, c.email, COALESCE(x.is_banned, FALSE) AS is_banned
+         FROM customer c
+         LEFT JOIN account_access x ON x.role = 'buyer' AND x.account_id = c.customer_id
+        WHERE LOWER(c.email) = ?
+        LIMIT 1`,
+      [email],
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        message: "No buyer account is registered with that email address.",
+      });
+    }
+
+    if (rows[0].is_banned) {
+      return res.status(403).json({ message: "This buyer account is banned." });
+    }
+
+    const result = await createAndSendBuyerOtp({
+      email,
+      purpose: "forgot_password",
+      recipientName: rows[0].first_name,
+    });
+
+    return res.json({
+      message: "Password reset OTP sent to your email. Valid for 5 minutes.",
+      expiresInSeconds: result.expiresInSeconds,
+      resendCooldownSeconds: result.resendCooldownSeconds,
+    });
+  } catch (error) {
+    console.error("Forgot password OTP send failed:", error.message || error);
+    return res.status(error.status || 500).json({
+      message: error.message || "Unable to send password reset OTP.",
+      ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
+    });
+  }
+});
+
+// Forgot password Step 2: verify 5-minute OTP and issue short-lived password reset token
+router.post("/forgot-password/verify-otp", authRateLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  const otp = String(req.body?.otp || "").trim();
+
+  if (!isValidEmailAddress(email)) {
+    return res.status(400).json({ message: "Please enter a valid email address." });
+  }
+
+  try {
+    const [rows] = await db
+      .promise()
+      .query(
+        "SELECT customer_id, username, email FROM customer WHERE LOWER(email) = ? LIMIT 1",
+        [email],
+      );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        message: "No buyer account is registered with that email address.",
+      });
+    }
+
+    const { otpId } = await verifyBuyerOtp({
+      email,
+      purpose: "forgot_password",
+      otp,
+      consume: false,
+    });
+
+    const resetToken = jwt.sign(
+      {
+        purpose: "buyer_password_reset",
+        customer_id: rows[0].customer_id,
+        email,
+        otp_id: otpId,
+      },
+      getJwtSecret(),
+      { expiresIn: "10m", algorithm: "HS256" },
+    );
+
+    return res.json({
+      message: "OTP verified. You may now set a new password.",
+      resetToken,
+    });
+  } catch (error) {
+    console.error("Forgot password OTP verification failed:", error.message || error);
+    return res.status(error.status || 500).json({
+      message: error.message || "Unable to verify OTP.",
+    });
+  }
+});
+
+// Forgot password Step 3: update password using the verified reset token
+router.post("/forgot-password/reset", authRateLimiter, async (req, res) => {
+  const resetToken = String(req.body?.resetToken || "").trim();
+  const newPassword = String(req.body?.newPassword || "");
+
+  if (!resetToken) {
+    return res.status(400).json({
+      message: "OTP verification session is missing. Please verify your OTP again.",
+    });
+  }
+  if (newPassword.length < 8 || newPassword.length > 128) {
+    return res.status(400).json({
+      message: "New password must be between 8 and 128 characters.",
+    });
+  }
+
+  try {
+    let payload;
+    try {
+      payload = jwt.verify(resetToken, getJwtSecret(), { algorithms: ["HS256"] });
+    } catch {
+      return res.status(401).json({
+        message: "Your reset session has expired. Please request a new OTP.",
+      });
+    }
+
+    if (
+      payload?.purpose !== "buyer_password_reset" ||
+      !payload?.customer_id ||
+      !payload?.otp_id ||
+      !payload?.email
+    ) {
+      return res.status(401).json({ message: "Invalid password reset session." });
+    }
+
+    await ensureBuyerOtpTable();
+    const [otpRows] = await db.promise().query(
+      `SELECT otp_id, verified_at, used_at
+         FROM buyer_email_otps
+        WHERE otp_id = ? AND email = ? AND purpose = 'forgot_password'
+        LIMIT 1`,
+      [payload.otp_id, normalizeEmail(payload.email)],
+    );
+
+    if (otpRows.length === 0 || !otpRows[0].verified_at || otpRows[0].used_at) {
+      return res.status(400).json({
+        message: "This password reset session has already been used or expired. Please request a new OTP.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await db
+      .promise()
+      .query("UPDATE customer SET password = ? WHERE customer_id = ?", [
+        passwordHash,
+        payload.customer_id,
+      ]);
+
+    await db
+      .promise()
+      .query(
+        "UPDATE buyer_email_otps SET used_at = CURRENT_TIMESTAMP WHERE otp_id = ?",
+        [payload.otp_id],
+      );
+
+    await logAudit({
+      action: "FORGOT_PASSWORD_RESET",
+      actor: payload.customer_id,
+      role: "Customer",
+      status: "SUCCESS",
+      information: "Buyer reset password via verified email OTP.",
+    }).catch(() => {});
+
+    return res.json({
+      message: "Password updated successfully. You can now sign in.",
+    });
+  } catch (error) {
+    console.error("Forgot password reset failed:", error.message || error);
+    return res.status(500).json({
+      message: "Unable to reset password right now.",
+    });
+  }
 });
 
 // Login route

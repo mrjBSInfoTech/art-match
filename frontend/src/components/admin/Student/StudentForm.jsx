@@ -56,6 +56,30 @@ const DropZone = styled(Box, {
 
 const MIN_STUDENT_AGE = 17;
 
+const EMAIL_REGEX =
+  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
+
+const validateEmail = (value) => {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "Email address is required.";
+  if (/\s/.test(trimmed)) return "Email address cannot contain spaces.";
+  if (trimmed.length > 254) return "Email address is too long.";
+  const [localPart] = trimmed.split("@");
+  if (
+    !localPart ||
+    localPart.length > 64 ||
+    localPart.startsWith(".") ||
+    localPart.endsWith(".") ||
+    localPart.includes("..")
+  ) {
+    return "Please enter a valid email address (e.g., name@example.com).";
+  }
+  if (!EMAIL_REGEX.test(trimmed)) {
+    return "Please enter a valid email address (e.g., name@example.com).";
+  }
+  return "";
+};
+
 const getMaxStudentBirthdate = () => {
   const today = new Date();
   const cutoff = new Date(
@@ -117,6 +141,7 @@ export default function StudentForm({
 }) {
   const theme = useTheme();
   const [formData, setFormData] = useState(initialFormData);
+  const [emailTouched, setEmailTouched] = useState(false);
   const [error, setError] = useState("");
   const [imagePreview, setImagePreview] = useState(null);
   const [loadingCorPreview, setLoadingCorPreview] = useState(false);
@@ -196,6 +221,7 @@ export default function StudentForm({
       setLoadingCorPreview(false);
     }
 
+    setEmailTouched(false);
     setError("");
     setUploadError("");
     setIsSubmitting(false);
@@ -239,6 +265,7 @@ export default function StudentForm({
 
   const handleSubmit = async () => {
     if (isSubmitting) return;
+    setEmailTouched(true);
 
     const requiredFields = [
       "first_name",
@@ -266,8 +293,9 @@ export default function StudentForm({
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
-      setError("Please enter a valid email address.");
+    const emailValidationError = validateEmail(formData.email);
+    if (emailValidationError) {
+      setError(emailValidationError);
       return;
     }
 
@@ -314,6 +342,8 @@ export default function StudentForm({
     !isAtLeastStudentAge(formData.birthdate, MIN_STUDENT_AGE)
       ? `Student must be at least ${MIN_STUDENT_AGE} years old.`
       : "";
+
+  const emailError = emailTouched ? validateEmail(formData.email) : "";
 
   return (
     <Dialog
@@ -436,6 +466,9 @@ export default function StudentForm({
               autoComplete="email"
               value={formData.email}
               onChange={handleChange}
+              onBlur={() => setEmailTouched(true)}
+              error={Boolean(emailError)}
+              helperText={emailError}
               fullWidth
             />
             <TextField

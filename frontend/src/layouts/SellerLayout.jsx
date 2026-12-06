@@ -710,7 +710,15 @@ function SellerLayoutContent() {
               }}
             >
               {notifications.map((notification) => (
-                <ListItemButton key={notification.notification_id}>
+                <ListItemButton
+                  key={notification.notification_id}
+                  onClick={() => {
+                    if (notification.notification_type === "account_setup") {
+                      setNotificationDrawerOpen(false);
+                      navigate("/seller/settings");
+                    }
+                  }}
+                >
                   <ListItemText
                     primaryTypographyProps={{
                       variant: "body2",
@@ -720,7 +728,9 @@ function SellerLayoutContent() {
                     secondary={[
                       notification.notification_type === "artwork_status"
                         ? "Artwork review"
-                        : null,
+                        : notification.notification_type === "account_setup"
+                          ? "Account Setup Reminder"
+                          : null,
                       new Date(notification.created_at).toLocaleString(),
                     ]
                       .filter(Boolean)

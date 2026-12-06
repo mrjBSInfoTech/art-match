@@ -95,6 +95,13 @@ const BuyerCertificateView = lazy(() => import("../pages/buyer/CertificateView")
 const BuyerNotifications = lazy(() => import("../pages/buyer/Notifications"));
 const BuyerLogin = lazy(() => import("../pages/buyer/Login"));
 const BuyerRegister = lazy(() => import("../pages/buyer/Register"));
+const BuyerRegisterConfirm = lazy(
+  () => import("../pages/buyer/RegisterConfirm"),
+);
+const BuyerRegisterComplete = lazy(
+  () => import("../pages/buyer/RegisterComplete"),
+);
+const BuyerPasswordForgot = lazy(() => import("../pages/buyer/PasswordForgot"));
 const BuyerPrivacyPolicy = lazy(() => import("../pages/buyer/BuyerPrivacyPolicy"));
 const BuyerTermsOfService = lazy(() => import("../pages/buyer/TermsOfService"));
 
@@ -121,6 +128,9 @@ export default function AppRoutes() {
             <Route path="/buyer">
               <Route path="login" element={<BuyerLogin />} />
               <Route path="register" element={<BuyerRegister />} />
+              <Route path="register/confirm" element={<BuyerRegisterConfirm />} />
+              <Route path="register/complete" element={<BuyerRegisterComplete />} />
+              <Route path="forgot-password" element={<BuyerPasswordForgot />} />
 
               {/* Public buyer pages */}
               <Route element={<BuyerLayout />}>

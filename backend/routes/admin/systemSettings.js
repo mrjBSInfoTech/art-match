@@ -38,6 +38,10 @@ import {
   restoreDatabaseDump,
 } from "../../utils/systemBackup.js";
 import { runDataRetentionCycle } from "../../utils/dataRetentionScheduler.js";
+import {
+  isGmailConfigured,
+  resetAllSellerPasswordsForSemester,
+} from "../../utils/semesterPasswordReset.js";
 
 const router = express.Router();
 
@@ -600,7 +604,7 @@ router.get("/account-expiration", authenticateAdmin, (_req, res) => {
       console.error("Unable to load account expiration date:", error);
       return res.status(500).json({ message: "Unable to load account expiration date." });
     }
-    return res.json({ date });
+    return res.json({ date, mailerConfigured: isGmailConfigured() });
   });
 });
 
@@ -610,13 +614,43 @@ router.put(
   requireAdminPermission("can_edit"),
   async (req, res) => {
     const date = req.body?.date;
+    const password =
+      typeof req.body?.password === "string" ? req.body.password : "";
+
     if (typeof date !== "string") {
       return res.status(400).json({
         message: "Choose a valid expiration date.",
       });
     }
 
+    if (!password.trim()) {
+      return res.status(400).json({ message: "Admin password is required." });
+    }
+
     try {
+      const [rows] = await db.promise().query(
+        "SELECT password FROM admin WHERE admin_id = ?",
+        [req.user.admin_id],
+      );
+      if (!rows[0] || !(await bcrypt.compare(password, rows[0].password))) {
+        try {
+          await logAudit({
+            action: "ACCOUNT_EXPIRATION_PASSWORD_ATTEMPT",
+            actor: req.user.username || req.user.admin_id,
+            role: req.user.role || "Admin",
+            status: "FAILED",
+            information:
+              "Incorrect admin password supplied when updating shared account expiration date.",
+          });
+        } catch (auditError) {
+          console.error(
+            "Unable to record failed expiration password attempt:",
+            auditError.message,
+          );
+        }
+        return res.status(401).json({ message: "Incorrect admin password." });
+      }
+
       const updatedAccounts = await updateAccountExpirationDate(date);
       return res.json({ date, updatedAccounts });
     } catch (error) {
@@ -625,6 +659,62 @@ router.put(
       }
       console.error("Unable to update account expiration date:", error);
       return res.status(500).json({ message: "Unable to update account expiration date." });
+    }
+  },
+);
+
+router.post(
+  "/account-expiration/reset-passwords",
+  authenticateAdmin,
+  requireAdminPermission("can_edit"),
+  async (req, res) => {
+    const password =
+      typeof req.body?.password === "string" ? req.body.password : "";
+
+    if (!password.trim()) {
+      return res.status(400).json({ message: "Admin password is required." });
+    }
+
+    try {
+      const [rows] = await db.promise().query(
+        "SELECT password FROM admin WHERE admin_id = ?",
+        [req.user.admin_id],
+      );
+      if (!rows[0] || !(await bcrypt.compare(password, rows[0].password))) {
+        try {
+          await logAudit({
+            action: "SEMESTER_PASSWORD_RESET_PASSWORD_ATTEMPT",
+            actor: req.user.username || req.user.admin_id,
+            role: req.user.role || "Admin",
+            status: "FAILED",
+            information:
+              "Incorrect admin password supplied when attempting to reset semester seller passwords.",
+          });
+        } catch (auditError) {
+          console.error(
+            "Unable to record failed semester reset password attempt:",
+            auditError.message,
+          );
+        }
+        return res.status(401).json({ message: "Incorrect admin password." });
+      }
+
+      const summary = await resetAllSellerPasswordsForSemester({
+        actor: req.user?.username || req.user?.admin_id || "Admin",
+        role: req.user?.role || "Admin",
+      });
+      const message = !summary.mailerConfigured
+        ? "Seller passwords reset (Gmail not configured)."
+        : "Seller passwords reset and Gmail notifications sent.";
+      return res.json({
+        message,
+        summary,
+      });
+    } catch (error) {
+      console.error("Unable to reset seller passwords for semester expiration:", error);
+      return res.status(500).json({
+        message: "Unable to reset seller passwords right now.",
+      });
     }
   },
 );
