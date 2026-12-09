@@ -227,10 +227,10 @@ const Login = () => {
                   borderColor: "#e0e0e0",
                 },
                 "&:hover .MuiOutlinedInput-notchedOutline": {
-                  borderColor: "#466ABE",
+                  borderColor: "#af4f4f",
                 },
                 "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                  borderColor: "#466ABE",
+                  borderColor: "#af4f4f",
                   borderWidth: "2px",
                 },
               }}
@@ -287,10 +287,10 @@ const Login = () => {
                     borderColor: "#e0e0e0",
                   },
                   "&:hover .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#466ABE",
+                    borderColor: "#af4f4f",
                   },
                   "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#466ABE",
+                    borderColor: "#af4f4f",
                     borderWidth: "2px",
                   },
                   fontSize: "0.95rem",
