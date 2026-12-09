@@ -47,10 +47,10 @@ function AccessReason({
       ? "Ban account"
       : "Unban account";
   const description = isStrike
-    ? "This will add one strike to the selected account."
+    ? "This will add one strike to the selected account and email a notice to both the account holder and the system moderation log."
     : isBan
-      ? "This account will be blocked from accessing the platform."
-      : "This will restore the account's access to the platform.";
+      ? "This account will be blocked from accessing the platform, and an email notice will be sent to both the account holder and the system moderation log."
+      : "This will restore the account's access to the platform and email a notice to both the account holder and the system moderation log.";
   const severity = isStrike ? "warning" : isBan ? "error" : "info";
   const buttonColor = isStrike ? "warning" : isBan ? "error" : "success";
   const buttonLabel = isStrike ? "Add strike" : isBan ? "Ban account" : "Unban account";

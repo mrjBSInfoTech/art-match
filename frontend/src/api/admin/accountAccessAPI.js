@@ -5,7 +5,7 @@ const api = axios.create({
   withCredentials: true,
   baseURL: `${API_BASE_URL}/api/admin/account-access`,
   headers: { "Content-Type": "application/json" },
-  timeout: 10000,
+  timeout: 20000,
 });
 
 // HttpOnly cookies handle authentication automatically

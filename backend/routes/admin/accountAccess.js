@@ -3,6 +3,7 @@ import db from "../../database/db.js";
 import { authenticateAdmin } from "../../middleware/adminAuthMiddleware.js";
 import { addStrike, setBanned } from "../../database/accountAccess.js";
 import { requireAdminPermission } from "../../middleware/adminPermissionMiddleware.js";
+import { sendAccountAccessEmails } from "../../utils/accountAccessEmail.js";
 
 const router = express.Router();
 const validRoles = new Set(["buyer", "seller"]);
@@ -106,17 +107,39 @@ router.post("/:role/:id/strike", async (req, res) => {
     return res.status(400).json({ message: "Invalid account role or ID." });
   }
   try {
+    const accountId = Number(id);
     const access = await addStrike(
       role,
-      Number(id),
+      accountId,
       req.body.reason,
       req.user.admin_id,
     );
+    const action = access.is_banned ? "STRIKE_BAN" : "STRIKE";
+    const emailNotification = await sendAccountAccessEmails({
+      action,
+      role,
+      accountId,
+      access,
+      reason: req.body.reason,
+      adminId: req.user.admin_id,
+    }).catch((mailError) => {
+      console.error("Unexpected strike email notification error:", mailError?.message || mailError);
+      return {
+        action,
+        mailerConfigured: false,
+        userEmailSent: false,
+        userEmailSkippedReason: "unexpected_error",
+        systemEmailSent: false,
+        systemEmailsSentCount: 0,
+        systemEmailSkippedReason: "unexpected_error",
+      };
+    });
     res.json({
       message: access.is_banned
         ? "Third strike applied; account banned."
         : "Strike applied.",
       access,
+      emailNotification,
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -129,16 +152,39 @@ router.put("/:role/:id/ban", async (req, res) => {
     return res.status(400).json({ message: "Invalid account role or ID." });
   }
   try {
+    const accountId = Number(id);
+    const banned = req.body.banned !== false;
     const access = await setBanned(
       role,
-      Number(id),
-      req.body.banned !== false,
+      accountId,
+      banned,
       req.body.reason,
       req.user.admin_id,
     );
+    const action = banned ? "BAN" : "UNBAN";
+    const emailNotification = await sendAccountAccessEmails({
+      action,
+      role,
+      accountId,
+      access,
+      reason: req.body.reason,
+      adminId: req.user.admin_id,
+    }).catch((mailError) => {
+      console.error("Unexpected ban/unban email notification error:", mailError?.message || mailError);
+      return {
+        action,
+        mailerConfigured: false,
+        userEmailSent: false,
+        userEmailSkippedReason: "unexpected_error",
+        systemEmailSent: false,
+        systemEmailsSentCount: 0,
+        systemEmailSkippedReason: "unexpected_error",
+      };
+    });
     res.json({
       message: access.is_banned ? "Account banned." : "Account unbanned.",
       access,
+      emailNotification,
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

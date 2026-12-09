@@ -22,6 +22,17 @@ const loadRoutes = (database, accessActions = {}) => {
     requireAdminPermission() { return () => {}; },
     addStrike: accessActions.addStrike || (() => {}),
     setBanned: accessActions.setBanned || (() => {}),
+    sendAccountAccessEmails:
+      accessActions.sendAccountAccessEmails ||
+      (async ({ action }) => ({
+        action,
+        mailerConfigured: true,
+        userEmailSent: true,
+        userEmailSkippedReason: null,
+        systemEmailSent: true,
+        systemEmailsSentCount: 1,
+        systemEmailSkippedReason: null,
+      })),
     console,
   });
   return handlers;
@@ -72,14 +83,24 @@ test("strike/ban report validates filters and reports database errors", () => {
   assert.equal(databaseErrorResponse.body.message, "Database unavailable");
 });
 
-test("seller strike route records the seller role and admin actor", async () => {
+test("seller strike route records the seller role, admin actor, and triggers email notification", async () => {
   let strikeArgs;
+  const emailPayloads = [];
   const handlers = loadRoutes(
     {},
     {
       addStrike: async (...args) => {
         strikeArgs = args;
         return { strikes: 1, is_banned: false };
+      },
+      sendAccountAccessEmails: async (payload) => {
+        emailPayloads.push(payload);
+        return {
+          action: payload.action,
+          mailerConfigured: true,
+          userEmailSent: true,
+          systemEmailSent: true,
+        };
       },
     },
   );
@@ -92,16 +113,59 @@ test("seller strike route records the seller role and admin actor", async () => 
 
   assert.deepEqual(Array.from(strikeArgs), ["seller", 42, "Policy violation", 7]);
   assert.equal(response.body.access.strikes, 1);
+  assert.equal(emailPayloads.length, 1);
+  assert.equal(emailPayloads[0].action, "STRIKE");
+  assert.equal(emailPayloads[0].role, "seller");
+  assert.equal(emailPayloads[0].accountId, 42);
+  assert.equal(emailPayloads[0].adminId, 7);
+  assert.equal(response.body.emailNotification.userEmailSent, true);
+  assert.equal(response.body.emailNotification.systemEmailSent, true);
 });
 
-test("seller ban route records seller bans and unbans", async () => {
+test("third strike route sends STRIKE_BAN email action and succeeds even if mailer throws", async () => {
+  const emailPayloads = [];
+  const handlers = loadRoutes(
+    {},
+    {
+      addStrike: async () => ({ strikes: 3, is_banned: true }),
+      sendAccountAccessEmails: async (payload) => {
+        emailPayloads.push(payload);
+        throw new Error("Unexpected mailer crash");
+      },
+    },
+  );
+  const response = createResponse();
+
+  await handlers.get("post:/:role/:id/strike")(
+    { params: { role: "buyer", id: "15" }, body: { reason: "Third violation" }, user: { admin_id: 2 } },
+    response,
+  );
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.message, "Third strike applied; account banned.");
+  assert.equal(emailPayloads[0].action, "STRIKE_BAN");
+  assert.equal(response.body.emailNotification.userEmailSent, false);
+  assert.equal(response.body.emailNotification.systemEmailSent, false);
+});
+
+test("seller ban route records seller bans and unbans and sends BAN/UNBAN emails", async () => {
   const banArgs = [];
+  const emailPayloads = [];
   const handlers = loadRoutes(
     {},
     {
       setBanned: async (...args) => {
         banArgs.push(args);
         return { is_banned: args[2] };
+      },
+      sendAccountAccessEmails: async (payload) => {
+        emailPayloads.push(payload);
+        return {
+          action: payload.action,
+          mailerConfigured: true,
+          userEmailSent: true,
+          systemEmailSent: true,
+        };
       },
     },
   );
@@ -120,4 +184,7 @@ test("seller ban route records seller bans and unbans", async () => {
   assert.deepEqual(Array.from(banArgs[1]), ["seller", 42, false, undefined, 7]);
   assert.equal(banResponse.body.access.is_banned, true);
   assert.equal(unbanResponse.body.access.is_banned, false);
+  assert.equal(emailPayloads.length, 2);
+  assert.equal(emailPayloads[0].action, "BAN");
+  assert.equal(emailPayloads[1].action, "UNBAN");
 });
