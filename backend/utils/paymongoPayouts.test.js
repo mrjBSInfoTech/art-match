@@ -195,3 +195,11 @@ test("a refund from LIVE cannot be used to reduce TEST seller earnings", async t
   configure(t); queuedFetch(t, [{ data: refund({ livemode: true }) }]);
   await assert.rejects(retrievePayoutRefund("ref_fixture"), error => error.code === "refund_mismatch");
 });
+test("401 unauthorized/authentication_invalid reports clear non-leaking auth error", async t => {
+  configure(t);
+  queuedFetch(t, [{ status: 401, body: { errors: [{ code: "unauthorized", detail: "failed to get organization" }] } }]);
+  const result = await getPayoutCapability();
+  assert.equal(result.enabled, false);
+  assert.match(result.message, /PAYMONGO_SECRET_KEY/);
+  assert.equal(result.message.includes("sk_test_fixture"), false);
+});

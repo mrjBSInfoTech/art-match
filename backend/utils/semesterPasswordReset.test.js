@@ -4,7 +4,10 @@ import bcrypt from "bcryptjs";
 import {
   buildSemesterResetEmail,
   buildTemporaryPasswordFromLastName,
+  createGmailTransporter,
+  getGmailConfig,
   getSellerLoginUrl,
+  isGmailConfigured,
   resetStudentPasswordsAndNotify,
 } from "./semesterPasswordReset.js";
 
@@ -161,4 +164,85 @@ test("resetStudentPasswordsAndNotify hashes uppercase last name, flags must_chan
   );
   assert.equal(janeMail.text.includes("2316-02139C"), false);
   assert.equal(janeMail.text.includes("juan.cruz@gmail.com"), false);
+});
+
+test("createGmailTransporter uses Brevo HTTPS API when BREVO_API_KEY is configured", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push({ url, options });
+    return {
+      ok: true,
+      status: 201,
+      json: async () => ({ messageId: "<brevo-msg-1>" }),
+    };
+  });
+
+  const env = {
+    BREVO_API_KEY: "xkeysib-test-key",
+    GMAIL_USER: "artmatch@gmail.com",
+    GMAIL_SENDER_NAME: "ArtMatch",
+  };
+  assert.equal(getGmailConfig(env).provider, "brevo");
+  assert.equal(isGmailConfigured(env), true);
+
+  const transporter = createGmailTransporter(env);
+  const result = await transporter.sendMail({
+    from: '"ArtMatch" <artmatch@gmail.com>',
+    to: "buyer@gmail.com",
+    subject: "ArtMatch - Registration Verification Code [ABC123]",
+    text: "Your OTP Code: 123456",
+    html: "<p>123456</p>",
+    headers: {
+      "X-Entity-Ref-ID": "buyer-otp-1",
+      "Auto-Submitted": "auto-generated",
+    },
+  });
+
+  assert.equal(result.messageId, "<brevo-msg-1>");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://api.brevo.com/v3/smtp/email");
+  assert.equal(calls[0].options.headers["api-key"], "xkeysib-test-key");
+  const body = JSON.parse(calls[0].options.body);
+  assert.deepEqual(body.sender, { name: "ArtMatch", email: "artmatch@gmail.com" });
+  assert.deepEqual(body.to, [{ email: "buyer@gmail.com" }]);
+  assert.equal(body.textContent, "Your OTP Code: 123456");
+  assert.equal(body.htmlContent, "<p>123456</p>");
+  assert.deepEqual(body.headers, { "X-Entity-Ref-ID": "buyer-otp-1" });
+});
+
+test("createGmailTransporter uses HTTPS webhook when EMAIL_WEBHOOK_URL is configured", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push({ url, options });
+    return {
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ ok: true, messageId: "gas-1" }),
+    };
+  });
+
+  const env = {
+    EMAIL_WEBHOOK_URL: "https://script.google.com/macros/s/test-deploy/exec",
+    EMAIL_WEBHOOK_SECRET: "top-secret",
+    GMAIL_SENDER_NAME: "ArtMatch",
+  };
+  assert.equal(getGmailConfig(env).provider, "webhook");
+  assert.equal(isGmailConfigured(env), true);
+
+  const transporter = createGmailTransporter(env);
+  const result = await transporter.sendMail({
+    from: '"ArtMatch" <artmatch@gmail.com>',
+    to: "buyer@gmail.com",
+    subject: "OTP",
+    text: "123456",
+    html: "<p>123456</p>",
+  });
+
+  assert.equal(result.messageId, "gas-1");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, env.EMAIL_WEBHOOK_URL);
+  const body = JSON.parse(calls[0].options.body);
+  assert.equal(body.secret, "top-secret");
+  assert.equal(body.to, "buyer@gmail.com");
+  assert.equal(body.subject, "OTP");
 });

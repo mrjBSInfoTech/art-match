@@ -240,7 +240,11 @@ router.post("/register/send-otp", authRateLimiter, async (req, res) => {
       resendCooldownSeconds: result.resendCooldownSeconds,
     });
   } catch (error) {
-    console.error("Registration OTP send failed:", error.message || error);
+    console.error(
+      "Registration OTP send failed:",
+      error.message || error,
+      error.cause ? `(${error.cause.code || error.cause.message || error.cause})` : "",
+    );
     return res.status(error.status || 500).json({
       message: error.message || "Unable to send OTP right now.",
       ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
@@ -395,7 +399,11 @@ router.post("/forgot-password/send-otp", authRateLimiter, async (req, res) => {
       resendCooldownSeconds: result.resendCooldownSeconds,
     });
   } catch (error) {
-    console.error("Forgot password OTP send failed:", error.message || error);
+    console.error(
+      "Forgot password OTP send failed:",
+      error.message || error,
+      error.cause ? `(${error.cause.code || error.cause.message || error.cause})` : "",
+    );
     return res.status(error.status || 500).json({
       message: error.message || "Unable to send password reset OTP.",
       ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}),

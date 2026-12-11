@@ -88,6 +88,8 @@ const request = async (path, { method = "GET", body, idempotencyKey } = {}) => {
       insufficient_balance: "The PayMongo Wallet has insufficient available funds, including transfer fees.",
       maintenance: "PayMongo Wallet transfers are temporarily under maintenance.",
       idempotency_in_progress: "This transfer is already being processed. Reconcile before retrying.",
+      authentication_invalid: "PayMongo rejected the configured API secret key. Update PAYMONGO_SECRET_KEY in your environment variables.",
+      unauthorized: "PayMongo rejected Wallet API authentication. Verify PAYMONGO_SECRET_KEY and confirm PayMongo Wallet is enabled for this account.",
     };
     fail(messages[code] || (ambiguous ? "Transfer confirmation is unknown. Reconcile this payout before retrying." : "PayMongo rejected the payout request. Review Wallet enablement, recipient registration and account details."), {
       status: response.status === 401 || response.status === 403 ? 503 : 502, ambiguous, code,
