@@ -160,8 +160,13 @@ router.get("/", authenticateAdmin, (req, res) => {
   const params = [];
 
   if (status) {
-    sql += ` WHERE a.register_status = ?`;
-    params.push(status);
+    const normalizedStatus = String(status).trim().toLowerCase();
+    if (normalizedStatus === "verified") {
+      sql += ` WHERE (a.register_status IS NULL OR LOWER(TRIM(a.register_status)) = 'verified')`;
+    } else {
+      sql += ` WHERE LOWER(TRIM(a.register_status)) = ?`;
+      params.push(normalizedStatus);
+    }
   }
 
   sql += ` ORDER BY s.student_id ASC`;

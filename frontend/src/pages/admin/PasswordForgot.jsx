@@ -107,6 +107,10 @@ export default function PasswordForgot() {
       setStep("otp");
       showSnackbar(response.message, "success");
     } catch (error) {
+      const retryAfter = Number(error?.response?.data?.retryAfterSeconds || 0);
+      if (retryAfter > 0) {
+        setResendCooldown(retryAfter);
+      }
       showSnackbar(
         error.message || "Unable to send a verification code right now.",
         "error",

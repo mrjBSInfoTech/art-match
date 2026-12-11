@@ -8,7 +8,7 @@ import {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DEFAULT_APP_URL = "https://art-match-indol.vercel.app";
-const DEFAULT_SEND_TIMEOUT_MS = 8000;
+const DEFAULT_SEND_TIMEOUT_MS = 15000;
 
 function isLocalOrPrivateUrl(rawUrl) {
   try {

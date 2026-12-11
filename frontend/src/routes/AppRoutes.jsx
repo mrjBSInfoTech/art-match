@@ -270,6 +270,10 @@ export default function AppRoutes() {
             </Route>
 
             <Route path="/seller">
+              <Route
+                path="login"
+                element={<Navigate to="/admin/login" replace />}
+              />
               <Route path="register" element={<SellerRegister />} />
 
               <Route element={<SellerRoute />}>

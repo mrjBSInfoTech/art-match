@@ -12,7 +12,13 @@ const api = axios.create({
 
 const handleError = (error) => {
   if (error.response) {
-    throw new Error(error.response.data.message || "Server error");
+    const message =
+      error.response.data && typeof error.response.data === "object"
+        ? error.response.data.message
+        : null;
+    const errorObj = new Error(message || "Server error");
+    errorObj.response = error.response;
+    throw errorObj;
   }
   if (error.request) {
     throw new Error("Server not responding");
@@ -31,10 +37,14 @@ export const loginUser = async ({ identifier, password }) => {
 
 export const sendAccountPasswordResetOtp = async ({ identifier, email }) => {
   try {
-    const response = await api.post("/forgot-password/send-otp", {
-      identifier,
-      email,
-    });
+    const response = await api.post(
+      "/forgot-password/send-otp",
+      {
+        identifier,
+        email,
+      },
+      { timeout: 30000 },
+    );
     return response.data;
   } catch (error) {
     handleError(error);
@@ -47,11 +57,15 @@ export const verifyAccountPasswordResetOtp = async ({
   otp,
 }) => {
   try {
-    const response = await api.post("/forgot-password/verify-otp", {
-      identifier,
-      email,
-      otp,
-    });
+    const response = await api.post(
+      "/forgot-password/verify-otp",
+      {
+        identifier,
+        email,
+        otp,
+      },
+      { timeout: 20000 },
+    );
     return response.data;
   } catch (error) {
     handleError(error);

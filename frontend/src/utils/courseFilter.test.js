@@ -87,4 +87,12 @@ test("normalizes bulk-import and shorthand course names to full canonical names"
     getCanonicalCourseName("BS Industrial Design"),
     "BS Industrial Design",
   );
+  assert.equal(
+    getCourseLabel("B.F.A., Major in Painting"),
+    "BFA Painting",
+  );
+  assert.equal(
+    getCourseLabel("Fine Arts - Visual Communication"),
+    "BFA Visual Communication",
+  );
 });

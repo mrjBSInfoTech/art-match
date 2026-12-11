@@ -1,8 +1,8 @@
 const normalizeCourse = (value) =>
   String(value || "")
     .toLowerCase()
-    .replace(/\bb\.\s*s\.?(?=\s|$)/g, "bs")
-    .replace(/\bb\.\s*f\.\s*a\.?(?=\s|$)/g, "bfa")
+    .replace(/\bb\.\s*s\.?(?=\s|[.,\-_/()]|$)/g, "bs")
+    .replace(/\bb\.\s*f\.\s*a\.?(?=\s|[.,\-_/()]|$)/g, "bfa")
     .replace(/[.,\-_/()]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -14,6 +14,7 @@ const normalizeCourse = (value) =>
     .trim();
 
 const courseAliases = {
+  "bfa advertising": "bfa visual communication",
   "bfa advertising arts": "bfa visual communication",
   "bfa viscom": "bfa visual communication",
   "bfa visual comm": "bfa visual communication",
@@ -21,16 +22,26 @@ const courseAliases = {
   "bfa vc": "bfa visual communication",
   bfavc: "bfa visual communication",
   bfav: "bfa visual communication",
+  "fine arts visual communication": "bfa visual communication",
+  "fine arts advertising arts": "bfa visual communication",
+  "visual communication": "bfa visual communication",
+  "visual communications": "bfa visual communication",
+  viscom: "bfa visual communication",
   "bfa ptg": "bfa painting",
   bfap: "bfa painting",
+  "fine arts painting": "bfa painting",
+  painting: "bfa painting",
   bsarchi: "bs architecture",
   "bs archi": "bs architecture",
   "bs arch": "bs architecture",
   bsa: "bs architecture",
+  architecture: "bs architecture",
   bsid: "bs interior design",
   "bs id": "bs interior design",
   "bs interior designing": "bs interior design",
   "bs interior designs": "bs interior design",
+  "interior design": "bs interior design",
+  "interior designing": "bs interior design",
 };
 
 const canonicalizeCourse = (value) => {

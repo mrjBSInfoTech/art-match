@@ -54,6 +54,7 @@ const findManagementAccounts = async (identifier, email) => {
       .promise()
       .query(
         `SELECT s.student_id, s.first_name,
+                (s.expire_date <= CURRENT_TIMESTAMP) AS is_expired,
                 COALESCE(x.is_banned, FALSE) AS is_banned
            FROM student s
            LEFT JOIN account_access x
@@ -319,7 +320,11 @@ router.post(
       const accounts = await findManagementAccounts(identifier, email);
       let otpResult = null;
 
-      if (accounts.length === 1 && !Number(accounts[0].user.is_banned)) {
+      if (
+        accounts.length === 1 &&
+        !Number(accounts[0].user.is_banned) &&
+        !Number(accounts[0].user.is_expired)
+      ) {
         const { accountType, user } = accounts[0];
         otpResult = await createAndSendBuyerOtp({
           email,
@@ -369,7 +374,8 @@ router.post(
       const accounts = await findManagementAccounts(identifier, email);
       if (
         accounts.length !== 1 ||
-        Number(accounts[0].user.is_banned)
+        Number(accounts[0].user.is_banned) ||
+        Number(accounts[0].user.is_expired)
       ) {
         return res.status(400).json({
           message: "The account details or verification code are invalid.",
@@ -484,6 +490,17 @@ router.post("/forgot-password/reset", authRateLimiter, async (req, res) => {
         await connection.rollback();
         return res.status(401).json({ message: "Invalid password reset session." });
       }
+      const [accessRows] = await connection.query(
+        `SELECT COALESCE(is_banned, FALSE) AS is_banned
+           FROM account_access
+          WHERE role = 'admin' AND account_id = ?
+          LIMIT 1`,
+        [payload.account_id],
+      );
+      if (accessRows.length && Number(accessRows[0].is_banned)) {
+        await connection.rollback();
+        return res.status(403).json({ message: "Admin account is banned." });
+      }
       [updateResult] = await connection.query(
         `UPDATE admin
             SET password = ?, password_changed = COALESCE(password_changed, 0) + 1
@@ -492,7 +509,8 @@ router.post("/forgot-password/reset", authRateLimiter, async (req, res) => {
       );
     } else {
       const [accounts] = await connection.query(
-        `SELECT student_id FROM student
+        `SELECT student_id, (expire_date <= CURRENT_TIMESTAMP) AS is_expired
+           FROM student
           WHERE student_id = ? AND LOWER(email) = ?
           LIMIT 1
           FOR UPDATE`,
@@ -501,6 +519,21 @@ router.post("/forgot-password/reset", authRateLimiter, async (req, res) => {
       if (!accounts.length) {
         await connection.rollback();
         return res.status(401).json({ message: "Invalid password reset session." });
+      }
+      if (Number(accounts[0].is_expired)) {
+        await connection.rollback();
+        return res.status(403).json({ message: "Student account has expired." });
+      }
+      const [accessRows] = await connection.query(
+        `SELECT COALESCE(is_banned, FALSE) AS is_banned
+           FROM account_access
+          WHERE role = 'seller' AND account_id = ?
+          LIMIT 1`,
+        [payload.account_id],
+      );
+      if (accessRows.length && Number(accessRows[0].is_banned)) {
+        await connection.rollback();
+        return res.status(403).json({ message: "Seller account is banned." });
       }
       [updateResult] = await connection.query(
         `UPDATE student

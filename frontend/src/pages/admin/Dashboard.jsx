@@ -128,17 +128,28 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     const loadStudents = async () => {
       try {
-        const response = await fetchStudents("verified");
-        setStudents(Array.isArray(response) ? response : []);
+        const response = await fetchStudents("verified", { forceFresh: true });
+        if (active) {
+          setStudents(Array.isArray(response) ? response : []);
+          setStudentsError("");
+        }
       } catch {
-        setStudentsError("Unable to load verified artists for the program distribution.");
-        setStudents([]);
+        if (active) {
+          setStudentsError("Unable to load verified artists for the program distribution.");
+          setStudents([]);
+        }
       }
     };
 
     loadStudents();
+    window.addEventListener("focus", loadStudents);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", loadStudents);
+    };
   }, []);
 
   // Fetch all logs from API
