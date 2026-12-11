@@ -25,8 +25,11 @@ import {
 import { colorNamesToHexString } from "../../utils/artworkColorHex.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const SEED_ASSETS_ROOT = path.resolve(__dirname, "images");
-const COR_IMAGES_DIR = path.resolve(__dirname, "images", "cor");
+export const SEED_ASSETS_ROOT = fs.existsSync(path.resolve(__dirname, "data image"))
+  ? path.resolve(__dirname, "data image")
+  : path.resolve(__dirname, "images");
+const COR_IMAGES_DIR = path.resolve(SEED_ASSETS_ROOT, "cor");
+const SHARED_PROFILE_IMAGES_DIR = path.resolve(SEED_ASSETS_ROOT, "profile");
 const PROFILE_UPLOAD_DIR = path.resolve(
   __dirname,
   "..",
@@ -58,6 +61,7 @@ export function parseSeedCliArgs(argv = process.argv.slice(2), defaults = {}) {
     url: "",
     studentIds: [],
     offset: Number.isSafeInteger(defaults.offset) && defaults.offset >= 0 ? defaults.offset : 0,
+    limit: Number.isSafeInteger(defaults.limit) && defaults.limit > 0 ? defaults.limit : null,
     artworksPerSeller: defaults.artworksPerSeller || 20,
     dryRun: false,
     sellerPassword: DEFAULT_SEED_SELLER_PASSWORD,
@@ -83,6 +87,10 @@ export function parseSeedCliArgs(argv = process.argv.slice(2), defaults = {}) {
     } else if (arg.startsWith("--offset=")) {
       const parsed = Number(arg.slice("--offset=".length));
       if (Number.isSafeInteger(parsed) && parsed >= 0) options.offset = parsed;
+    } else if (arg.startsWith("--limit=") || arg.startsWith("--sellers=")) {
+      const rawVal = arg.includes("--limit=") ? arg.slice("--limit=".length) : arg.slice("--sellers=".length);
+      const parsed = Number(rawVal);
+      if (Number.isSafeInteger(parsed) && parsed > 0) options.limit = parsed;
     } else if (arg.startsWith("--artworks=")) {
       const parsed = Number(arg.slice("--artworks=".length));
       if (Number.isSafeInteger(parsed) && parsed > 0) options.artworksPerSeller = parsed;
@@ -210,6 +218,15 @@ function loadSeedCorImagePaths() {
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
 }
 
+function loadSeedProfileImagePaths() {
+  if (!fs.existsSync(SHARED_PROFILE_IMAGES_DIR)) return [];
+  return fs
+    .readdirSync(SHARED_PROFILE_IMAGES_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && ALLOWED_IMAGE_EXTS.has(path.extname(entry.name).toLowerCase()))
+    .map((entry) => path.join(SHARED_PROFILE_IMAGES_DIR, entry.name))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+}
+
 async function processAndStoreCorImage(studentId, corImagePath) {
   const fileName = `seed-cor-${studentId}-${Date.now()}.webp`;
   const compressed = await sharp(corImagePath, { failOn: "error" })
@@ -231,12 +248,37 @@ async function processAndStoreCorImage(studentId, corImagePath) {
   return fileName;
 }
 
+async function withTransientRetry(fn, attempts = 3) {
+  let lastError;
+  for (let i = 1; i <= attempts; i += 1) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+      const code = String(error?.code || error?.cause?.code || "");
+      const msg = String(error?.message || "");
+      const retryable =
+        /ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|EPIPE|Timeout/i.test(code) ||
+        /ENOTFOUND|EAI_AGAIN|ECONNRESET|ETIMEDOUT|socket hang up|fetch failed/i.test(msg);
+      if (!retryable || i === attempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, i * 2000));
+    }
+  }
+  throw lastError;
+}
+
 async function processAndStoreArtworkImage(studentId, index, sourcePath, suffix = "") {
   const tag = suffix ? `-${suffix}` : "";
   const fileName = `seed-s${studentId}-a${String(index + 1).padStart(2, "0")}${tag}-${Date.now()}.webp`;
-  const compressed = await compressArtworkImage(sourcePath);
-  await writeArtworkSource(compressed, fileName);
-  await writeDerivatives(compressed, baseNameOf(fileName));
+  const resolvedPath = path.resolve(sourcePath);
+  const safePath =
+    process.platform === "win32" && resolvedPath.length >= 240 && !resolvedPath.startsWith("\\\\?\\")
+      ? `\\\\?\\${resolvedPath}`
+      : resolvedPath;
+  const sourceBuffer = await fs.promises.readFile(safePath);
+  const compressed = await compressArtworkImage(sourceBuffer);
+  await withTransientRetry(() => writeArtworkSource(compressed, fileName));
+  await withTransientRetry(() => writeDerivatives(compressed, baseNameOf(fileName)));
   return fileName;
 }
 
@@ -411,7 +453,11 @@ export function validateCatalogItem(item) {
 }
 
 export async function runCatalogSeeder(profiles, cliOptions) {
-  const requiredSellers = profiles.length;
+  const activeProfiles =
+    Number.isSafeInteger(cliOptions.limit) && cliOptions.limit > 0
+      ? profiles.slice(0, cliOptions.limit)
+      : profiles;
+  const requiredSellers = activeProfiles.length;
   const connection = await resolveDbConnection(cliOptions.url);
 
   try {
@@ -467,10 +513,17 @@ export async function runCatalogSeeder(profiles, cliOptions) {
       }`,
     );
 
-    for (let sIdx = 0; sIdx < profiles.length; sIdx += 1) {
+    const sharedProfileImages = loadSeedProfileImagePaths();
+
+    for (let sIdx = 0; sIdx < activeProfiles.length; sIdx += 1) {
       const student = students[sIdx];
-      const profile = profiles[sIdx];
-      const { folderPath, artworkImages, profileImage } = scanSellerAssetFolder(profile.folder);
+      const profile = activeProfiles[sIdx];
+      const { folderPath, artworkImages, profileImage: folderProfileImage } = scanSellerAssetFolder(profile.folder);
+      const profileImage =
+        folderProfileImage ||
+        (sharedProfileImages.length > 0
+          ? sharedProfileImages[(cliOptions.offset + sIdx) % sharedProfileImages.length]
+          : null);
       const subFolderCache = new Map();
       const subFolderCursors = new Map();
 
@@ -501,7 +554,7 @@ export async function runCatalogSeeder(profiles, cliOptions) {
       );
 
       console.log(
-        `\n[${sIdx + 1}/${profiles.length}] Student #${student.student_id} (${student.student_number || "no-number"} — ${student.first_name} ${student.last_name}) -> Shop: "${profile.shopName}"`,
+        `\n[${sIdx + 1}/${activeProfiles.length}] Student #${student.student_id} (${student.student_number || "no-number"} — ${student.first_name} ${student.last_name}) -> Shop: "${profile.shopName}"`,
       );
       console.log(
         `  Specialties: ${profile.specialties.join(", ")} | Sample artwork images found: ${artworkImages.length} | Profile image: ${profileImage ? path.basename(profileImage) : "none (keep existing/initials)"}`,
@@ -564,6 +617,12 @@ export async function runCatalogSeeder(profiles, cliOptions) {
 
       for (let aIdx = 0; aIdx < itemsToSeed.length; aIdx += 1) {
         const item = itemsToSeed[aIdx];
+        const targetFolder = item.assetFolder || profile.folder;
+        const folderAssets = getImagesForFolder(targetFolder);
+        const pool = folderAssets.artworkImages.length > 0 ? folderAssets.artworkImages : artworkImages;
+        const cursor = subFolderCursors.get(targetFolder) || 0;
+        subFolderCursors.set(targetFolder, cursor + 1);
+
         const existingId = existingByTitle.get(item.title.toLowerCase());
         if (existingId) {
           seededIds.push(existingId);
@@ -579,11 +638,6 @@ export async function runCatalogSeeder(profiles, cliOptions) {
           validatedDetails,
         } = validateCatalogItem(item);
 
-        const targetFolder = item.assetFolder || profile.folder;
-        const folderAssets = getImagesForFolder(targetFolder);
-        const pool = folderAssets.artworkImages.length > 0 ? folderAssets.artworkImages : artworkImages;
-        const cursor = subFolderCursors.get(targetFolder) || 0;
-        subFolderCursors.set(targetFolder, cursor + 1);
         const sourceImage = pool[cursor % pool.length];
         const storedImageName = await processAndStoreArtworkImage(
           student.student_id,

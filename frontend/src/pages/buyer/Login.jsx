@@ -6,8 +6,6 @@ import {
   Box,
   Button,
   Container,
-  Divider,
-  IconButton,
   InputAdornment,
   Link,
   Slide,
@@ -17,12 +15,8 @@ import {
   Typography,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import EmailRounded from "@mui/icons-material/EmailRounded";
 import LockRounded from "@mui/icons-material/LockRounded";
 import PersonRounded from "@mui/icons-material/PersonRounded";
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
-import { FaFacebookF, FaGoogle } from "react-icons/fa6";
 import Nexus from "../../assets/Nexus.png";
 import { loginUser } from "../../api/buyer/buyerAuthenticationAPI";
 import { clearAuthData, isAuthenticated, setToken } from "../../../utils/auth";
@@ -34,8 +28,7 @@ function SlideTransition(props) {
 export default function Login() {
   const theme = useTheme();
   const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("")
-  const [showPassword, setShowPassword] = useState(false);
+  const [password, setPassword] = useState("");
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
   const [snackbarSeverity, setSnackbarSeverity] = useState("success");
@@ -47,18 +40,6 @@ export default function Login() {
       navigate("/buyer/main", { replace: true });
     }
   }, [navigate]);
-
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "Enter" && username && password) {
-        handleLogin();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [username, password]);
 
   const handleLogin = async () => {
     if (!username || !password) {
@@ -90,10 +71,6 @@ export default function Login() {
     setSnackbarMessage(message);
     setSnackbarSeverity(severity);
     setSnackbarOpen(true);
-  };
-
-  const handleSocialLogin = (provider) => {
-    showSnackbar(`${provider} login is not configured yet.`, "error");
   };
 
   const closeSnackbar = (event, reason) => {
@@ -155,7 +132,7 @@ export default function Login() {
             <Typography
               sx={{
                 display: { xs: "none", sm: "block" },
-                color: "text.primary",
+                color: "#222222",
                 fontWeight: "bold",
                 fontSize: { xs: 14, sm: 18, lg: 20 },
                 lineHeight: 1.2,
@@ -381,7 +358,7 @@ export default function Login() {
                   <TextField
                     fullWidth
                     variant="outlined"
-                    type={showPassword ? "text" : "password"}
+                    type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     size="small"
@@ -425,64 +402,7 @@ export default function Login() {
                   Sign In
                 </Button>
               </Stack>
-            </Box>
-
-            <Box sx={{ display: "flex", alignItems: "center", my: 3 }}>
-              <Divider sx={{ flex: 1, borderColor: "rgba(0,0,0,0.18)" }} />
-              <Typography
-                sx={{
-                  px: 2,
-                  fontSize: "0.72rem",
-                  color: "#6d6d6d",
-                  letterSpacing: "0.12em",
-                  textTransform: "uppercase",
-                }}
-              >
-                Or continue with
-              </Typography>
-              <Divider sx={{ flex: 1, borderColor: "rgba(0,0,0,0.18)" }} />
-            </Box>
-
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.4}>
-              <Button
-                type="button"
-                fullWidth
-                variant="outlined"
-                onClick={() => handleSocialLogin("Google")}
-                startIcon={<FaGoogle />}
-                sx={{
-                  height: 48,
-                  borderRadius: 1.6,
-                  borderColor: "rgba(0,0,0,0.18)",
-                  color: "#222",
-                  background: "#fff",
-                  fontWeight: 600,
-                  textTransform: "none",
-                  "&:hover": { borderColor: "rgba(0,0,0,0.4)", background: "#fff" },
-                }}
-              >
-                Google
-              </Button>
-              <Button
-                type="button"
-                fullWidth
-                variant="outlined"
-                onClick={() => handleSocialLogin("Facebook")}
-                startIcon={<FaFacebookF />}
-                sx={{
-                  height: 48,
-                  borderRadius: 1.6,
-                  borderColor: "rgba(0,0,0,0.18)",
-                  color: "#222",
-                  background: "#fff",
-                  fontWeight: 600,
-                  textTransform: "none",
-                  "&:hover": { borderColor: "rgba(0,0,0,0.4)", background: "#fff" },
-                }}
-              >
-                Facebook
-              </Button>
-            </Stack>
+            </Box> 
 
             <Typography
               align="center"

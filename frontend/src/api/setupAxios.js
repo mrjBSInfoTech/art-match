@@ -2,6 +2,7 @@ import axios from "axios";
 import {
   clearAuthData,
   getToken,
+  isTabDisplaced,
   resolveAuthSectionFromUrl,
 } from "../../utils/auth.js";
 
@@ -34,7 +35,15 @@ const attachAuthHeaders = (reqConfig) => {
 
   const fullUrl = getFullRequestUrl(reqConfig);
   const lowerUrl = fullUrl.toLowerCase();
-  if (lowerUrl.includes("/login") || lowerUrl.includes("/register")) {
+  if (
+    lowerUrl.includes("/login") ||
+    lowerUrl.includes("/register") ||
+    lowerUrl.includes("/forgot-password")
+  ) {
+    return reqConfig;
+  }
+
+  if (isTabDisplaced()) {
     return reqConfig;
   }
 

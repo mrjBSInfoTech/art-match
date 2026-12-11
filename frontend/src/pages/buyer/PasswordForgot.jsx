@@ -7,7 +7,6 @@ import {
   Button,
   CircularProgress,
   Container,
-  IconButton,
   InputAdornment,
   Link,
   Paper,
@@ -26,8 +25,6 @@ import LockResetRoundedIcon from "@mui/icons-material/LockResetRounded";
 import LockRoundedIcon from "@mui/icons-material/LockRounded";
 import MarkEmailReadRoundedIcon from "@mui/icons-material/MarkEmailReadRounded";
 import TimerOutlinedIcon from "@mui/icons-material/TimerOutlined";
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import Nexus from "../../assets/Nexus.png";
 import {
   resetBuyerForgotPassword,
@@ -105,11 +102,8 @@ export default function PasswordForgot() {
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [updatingPassword, setUpdatingPassword] = useState(false);
 
-  const [errorMessage, setErrorMessage] = useState("");
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
   const [snackbarSeverity, setSnackbarSeverity] = useState("success");
@@ -163,7 +157,6 @@ export default function PasswordForgot() {
     setEmailTouched(true);
     const emailValidationError = validateEmail(email);
     if (emailValidationError) {
-      setErrorMessage(emailValidationError);
       showSnackbar(emailValidationError, "error");
       return;
     }
@@ -171,7 +164,6 @@ export default function PasswordForgot() {
     if (sendingOtp || resendCooldown > 0) return;
 
     setSendingOtp(true);
-    setErrorMessage("");
     try {
       const response = await sendBuyerForgotPasswordOtp(email.trim());
       setOtpSent(true);
@@ -189,7 +181,6 @@ export default function PasswordForgot() {
       }
       const message =
         error.message || "Unable to send password reset OTP right now.";
-      setErrorMessage(message);
       showSnackbar(message, "error");
     } finally {
       setSendingOtp(false);
@@ -202,34 +193,26 @@ export default function PasswordForgot() {
 
     const emailValidationError = validateEmail(email);
     if (emailValidationError) {
-      setErrorMessage(emailValidationError);
       showSnackbar(emailValidationError, "error");
       return;
     }
 
     if (!otpSent) {
-      const msg = "Please click Generate OTP first to receive your code.";
-      setErrorMessage(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("Please click Generate OTP first to receive your code.", "error");
       return;
     }
 
     if (otpSecondsLeft <= 0) {
-      const msg = "This OTP has expired. Please generate a new OTP.";
-      setErrorMessage(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("This OTP has expired. Please generate a new OTP.", "error");
       return;
     }
 
     if (!/^\d{6}$/.test(otp.trim())) {
-      const msg = "Please enter the 6-digit OTP sent to your email.";
-      setErrorMessage(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("Please enter the 6-digit OTP sent to your email.", "error");
       return;
     }
 
     setVerifyingOtp(true);
-    setErrorMessage("");
     try {
       const response = await verifyBuyerForgotPasswordOtp({
         email: email.trim(),
@@ -246,7 +229,6 @@ export default function PasswordForgot() {
     } catch (error) {
       const message =
         error.message || "Unable to verify OTP. Please try again.";
-      setErrorMessage(message);
       showSnackbar(message, "error");
     } finally {
       setVerifyingOtp(false);
@@ -257,26 +239,19 @@ export default function PasswordForgot() {
     if (event) event.preventDefault();
 
     if (!newPassword || !confirmPassword) {
-      const msg = "Please fill in both password fields.";
-      setErrorMessage(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("Please fill in both password fields.", "error");
       return;
     }
     if (newPassword.length < 8) {
-      const msg = "New password must be at least 8 characters long.";
-      setErrorMessage(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("New password must be at least 8 characters long.", "error");
       return;
     }
     if (newPassword !== confirmPassword) {
-      const msg = "Passwords do not match.";
-      setErrorMessage(msg);
-      showSnackbar(msg, "error");
+      showSnackbar("Passwords do not match.", "error");
       return;
     }
 
     setUpdatingPassword(true);
-    setErrorMessage("");
     try {
       const response = await resetBuyerForgotPassword({
         resetToken,
@@ -292,7 +267,6 @@ export default function PasswordForgot() {
     } catch (error) {
       const message =
         error.message || "Unable to update your password right now.";
-      setErrorMessage(message);
       showSnackbar(message, "error");
     } finally {
       setUpdatingPassword(false);
@@ -345,7 +319,7 @@ export default function PasswordForgot() {
             <Typography
               sx={{
                 display: { xs: "none", sm: "block" },
-                color: "text.primary",
+                color: "#222222",
                 fontWeight: "bold",
                 fontSize: { xs: 14, sm: 18, lg: 20 },
                 lineHeight: 1.2,
@@ -543,7 +517,6 @@ export default function PasswordForgot() {
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
-                        if (errorMessage) setErrorMessage("");
                         if (otpSent) {
                           setOtpSent(false);
                           setOtp("");
@@ -619,20 +592,44 @@ export default function PasswordForgot() {
                   </Button>
 
                   {otpSent && (
-                    <Alert
-                      icon={<TimerOutlinedIcon fontSize="inherit" />}
-                      severity={isExpired ? "warning" : "info"}
-                      sx={{ borderRadius: 2 }}
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        px: 2,
+                        py: 1.4,
+                        borderRadius: 2,
+                        bgcolor: isExpired
+                          ? "rgba(237, 108, 2, 0.08)"
+                          : "#ffffff",
+                        border: "1px solid",
+                        borderColor: isExpired
+                          ? "rgba(237, 108, 2, 0.35)"
+                          : "rgba(0,0,0,0.1)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1.25,
+                      }}
                     >
-                      {isExpired ? (
-                        "This OTP has expired after 5 minutes. Click Generate New OTP to request another code."
-                      ) : (
-                        <>
-                          OTP sent to <strong>{email.trim()}</strong>. Valid for{" "}
-                          <strong>{formatCountdown(otpSecondsLeft)}</strong>.
-                        </>
-                      )}
-                    </Alert>
+                      <TimerOutlinedIcon
+                        sx={{
+                          color: isExpired ? "#ed6c02" : "#d43e3e",
+                          fontSize: 20,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <Typography
+                        sx={{ fontSize: "0.86rem", color: "#334155" }}
+                      >
+                        {isExpired ? (
+                          "This OTP has expired after 5 minutes. Click Generate New OTP to request another code."
+                        ) : (
+                          <>
+                            OTP sent to <strong>{email.trim()}</strong>. Valid for{" "}
+                            <strong>{formatCountdown(otpSecondsLeft)}</strong>.
+                          </>
+                        )}
+                      </Typography>
+                    </Paper>
                   )}
 
                   <Box>
@@ -657,7 +654,6 @@ export default function PasswordForgot() {
                           .replace(/\D/g, "")
                           .slice(0, 6);
                         setOtp(digitsOnly);
-                        if (errorMessage) setErrorMessage("");
                       }}
                       placeholder="000000"
                       disabled={!otpSent || isExpired || verifyingOtp}
@@ -701,12 +697,6 @@ export default function PasswordForgot() {
                       }}
                     />
                   </Box>
-
-                  {errorMessage && (
-                    <Alert severity="error" sx={{ borderRadius: 2 }}>
-                      {errorMessage}
-                    </Alert>
-                  )}
 
                   <Button
                     type="submit"
@@ -800,12 +790,11 @@ export default function PasswordForgot() {
                     <TextField
                       fullWidth
                       variant="outlined"
-                      type={showNewPassword ? "text" : "password"}
+                      type="password"
                       autoComplete="new-password"
                       value={newPassword}
                       onChange={(e) => {
                         setNewPassword(e.target.value);
-                        if (errorMessage) setErrorMessage("");
                       }}
                       disabled={updatingPassword}
                       placeholder="Enter a new password (min. 8 characters)"
@@ -839,12 +828,11 @@ export default function PasswordForgot() {
                     <TextField
                       fullWidth
                       variant="outlined"
-                      type={showConfirmPassword ? "text" : "password"}
+                      type="password"
                       autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => {
                         setConfirmPassword(e.target.value);
-                        if (errorMessage) setErrorMessage("");
                       }}
                       disabled={updatingPassword}
                       error={passwordsMismatch}
@@ -864,12 +852,6 @@ export default function PasswordForgot() {
                       sx={fieldSx}
                     />
                   </Box>
-
-                  {errorMessage && (
-                    <Alert severity="error" sx={{ borderRadius: 2 }}>
-                      {errorMessage}
-                    </Alert>
-                  )}
 
                   <Button
                     type="submit"

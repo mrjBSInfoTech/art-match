@@ -1,4 +1,8 @@
 const COMMON_AUTH_KEYS = ["auth_section"];
+const ALL_AUTH_SECTIONS = ["admin", "seller", "buyer"];
+export const TAB_DISPLACED_KEY = "artmatch_tab_displaced";
+export const TAB_DISPLACED_NOTICE_KEY = "artmatch_tab_displaced_notice";
+export const AUTH_LOGIN_EVENT = "artmatch-auth-login";
 
 // For admin part
 const ADMIN_AUTH_KEYS = [
@@ -143,11 +147,55 @@ export function hasValidToken(token) {
   }
 }
 
-/**
- * Evaluates whether a user is currently authenticated in the targeted panel.
- */
-export function isAuthenticated(section) {
-  if (!section) return false;
+export function isTabDisplaced() {
+  if (typeof sessionStorage === "undefined") return false;
+  try {
+    return sessionStorage.getItem(TAB_DISPLACED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function markTabDisplaced(
+  noticeMessage = "You were automatically signed out because ArtMatch was opened in another tab.",
+) {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.setItem(TAB_DISPLACED_KEY, "true");
+    if (noticeMessage) {
+      sessionStorage.setItem(TAB_DISPLACED_NOTICE_KEY, String(noticeMessage));
+    }
+  } catch {
+    // Ignore storage quota/security errors
+  }
+}
+
+export function clearTabDisplaced() {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.removeItem(TAB_DISPLACED_KEY);
+    sessionStorage.removeItem(TAB_DISPLACED_NOTICE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function consumeTabDisplacedNotice() {
+  if (typeof sessionStorage === "undefined") return null;
+  try {
+    const notice = sessionStorage.getItem(TAB_DISPLACED_NOTICE_KEY);
+    if (notice) {
+      sessionStorage.removeItem(TAB_DISPLACED_NOTICE_KEY);
+      return notice;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function hasStoredAuth(section) {
+  if (!section || typeof localStorage === "undefined") return false;
 
   if (section === "admin") {
     return Boolean(
@@ -172,6 +220,18 @@ export function isAuthenticated(section) {
   return false;
 }
 
+export function getActiveAuthSections() {
+  return ALL_AUTH_SECTIONS.filter((section) => hasStoredAuth(section));
+}
+
+/**
+ * Evaluates whether a user is currently authenticated in the targeted panel.
+ */
+export function isAuthenticated(section) {
+  if (!section || isTabDisplaced()) return false;
+  return hasStoredAuth(section);
+}
+
 export function setAuthSection(section) {
   if (typeof localStorage === "undefined") return;
   localStorage.setItem("auth_section", section);
@@ -189,11 +249,34 @@ export function getAuthSection() {
  */
 export function setToken(section, token = null) {
   if (!section || typeof localStorage === "undefined") return;
+  clearTabDisplaced();
+
+  // Capture other active sections (and their tokens) before clearing so the
+  // single-tab guard can also revoke their server-side HttpOnly cookies.
+  const displacedOtherSections = ALL_AUTH_SECTIONS.filter(
+    (other) => other !== section && hasStoredAuth(other),
+  ).map((other) => ({
+    section: other,
+    token: localStorage.getItem(TOKEN_KEYS[other]) || null,
+  }));
+
+  for (const { section: other } of displacedOtherSections) {
+    clearAuthData(other);
+  }
+
   localStorage.setItem(`${section}_logged_in`, "true");
   if (typeof token === "string" && token.trim() && TOKEN_KEYS[section]) {
     localStorage.setItem(TOKEN_KEYS[section], token.trim());
   }
   setAuthSection(section);
+
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(
+      new CustomEvent(AUTH_LOGIN_EVENT, {
+        detail: { section, displacedOtherSections },
+      }),
+    );
+  }
 }
 
 /**
@@ -201,7 +284,7 @@ export function setToken(section, token = null) {
  * if present and structurally unexpired, otherwise null.
  */
 export function getToken(section = null) {
-  if (typeof localStorage === "undefined") return null;
+  if (typeof localStorage === "undefined" || isTabDisplaced()) return null;
   const targetSection = section || getAuthSection();
   const key = TOKEN_KEYS[targetSection];
   if (!key) return null;
