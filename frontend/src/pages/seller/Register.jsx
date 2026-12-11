@@ -177,7 +177,7 @@ export default function Register() {
       await registerUser(formData);
 
       showSnackbar("Account created successfully.", "success");
-      setTimeout(() => navigate("/seller/login", { replace: true }), 3000);
+      setTimeout(() => navigate("/admin/login", { replace: true }), 3000);
     } catch (error) {
       showSnackbar(error.message || "Registration failed.", "error");
     } finally {
@@ -964,7 +964,7 @@ export default function Register() {
               Already have an account?{" "}
               <Link
                 component={RouterLink}
-                to="/seller/login"
+                to="/admin/login"
                 underline="hover"
                 sx={{ fontWeight: 700 }}
               >

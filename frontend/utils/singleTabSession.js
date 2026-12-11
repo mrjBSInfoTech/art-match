@@ -16,7 +16,7 @@ export const DISPLACED_LOGOUT_MESSAGE =
 const ALL_SECTIONS = ["admin", "seller", "buyer"];
 const LOGIN_PATHS = {
   admin: "/admin/login",
-  seller: "/seller/login",
+  seller: "/admin/login",
   buyer: "/buyer/login",
 };
 const LOGOUT_ENDPOINTS = {
@@ -51,7 +51,6 @@ export function isLoginPathname(pathname = "") {
   const normalized = String(pathname || "").toLowerCase().replace(/\/+$/, "");
   return (
     normalized === "/admin/login" ||
-    normalized === "/seller/login" ||
     normalized === "/buyer/login"
   );
 }

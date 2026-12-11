@@ -14,6 +14,7 @@ import { authenticateAdmin } from "./middleware/adminAuthMiddleware.js";
 import { authenticateBuyer } from "./middleware/buyerAuthMiddleware.js";
 import { authenticateSeller } from "./middleware/sellerAuthMiddleware.js";
 // Routes (Admin)
+import authenticateRoutes from "./routes/authenticate.js";
 import adminAuthenticateRoutes from "./routes/admin/adminAuthentication.js";
 import adminArtworkRoutes from "./routes/admin/artwork.js";
 import adminEventRoutes from "./routes/admin/event.js";
@@ -1013,6 +1014,7 @@ app.get("/robots.txt", (req, res) => {
 });
 
 // Routes (Admin)
+app.use("/api/authenticate", authenticateRoutes);
 app.use("/api/admin/authenticate", adminAuthenticateRoutes);
 app.use("/api/admin/artwork", adminArtworkRoutes);
 app.use("/api/admin/dashboard", adminDashboardRoutes);

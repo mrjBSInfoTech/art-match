@@ -80,7 +80,7 @@ export default function ConnectionErrorPanel({
               color="error"
               onClick={() => {
                 clearAuthData("seller");
-                window.location.replace("/seller/login");
+                window.location.replace("/admin/login");
               }}
               sx={{ textTransform: "none", fontWeight: 700 }}
             >

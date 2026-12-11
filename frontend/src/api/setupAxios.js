@@ -94,9 +94,9 @@ const handleSessionExpiration = (error) => {
     if (section === "admin" && !pathname.startsWith("/admin/login")) {
       clearAuthData("admin");
       window.location.assign("/admin/login");
-    } else if (section === "seller" && !pathname.startsWith("/seller/login")) {
+    } else if (section === "seller" && !pathname.startsWith("/admin/login")) {
       clearAuthData("seller");
-      window.location.assign("/seller/login");
+      window.location.assign("/admin/login");
     } else if (section === "buyer" && !pathname.startsWith("/buyer/login")) {
       clearAuthData("buyer");
       window.location.assign("/buyer/login");

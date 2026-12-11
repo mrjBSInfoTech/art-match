@@ -5,7 +5,7 @@ export default function SellerRoute() {
   const location = useLocation();
 
   if (!isAuthenticated("seller")) {
-    return <Navigate to="/seller/login" replace state={{ from: location }} />;
+    return <Navigate to="/admin/login" replace state={{ from: location }} />;
   }
 
   return <Outlet />;

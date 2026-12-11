@@ -48,7 +48,7 @@ async function runWithConcurrency(items, concurrency, worker) {
 export function getSellerLoginUrl(env = process.env) {
   const explicitEmailUrl = String(env.EMAIL_APP_URL || "").trim();
   if (explicitEmailUrl) {
-    return `${explicitEmailUrl.replace(/\/+$/, "")}/seller/login`;
+    return `${explicitEmailUrl.replace(/\/+$/, "")}/admin/login`;
   }
 
   const candidates = [env.PUBLIC_APP_URL, env.FRONTEND_URL]
@@ -57,7 +57,7 @@ export function getSellerLoginUrl(env = process.env) {
 
   const publicCandidate = candidates.find((url) => !isLocalOrPrivateUrl(url));
   const baseUrl = (publicCandidate || DEFAULT_VERCEL_URL).replace(/\/+$/, "");
-  return `${baseUrl}/seller/login`;
+  return `${baseUrl}/admin/login`;
 }
 
 function parseSenderHeader(fromValue, fallbackEmail = "", fallbackName = "ArtMatch") {

@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Link as RouterLink, useNavigate } from "react-router-dom";
+import {
+  Link as RouterLink,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import {
   Alert,
   Box,
   Button,
   Container,
-  Divider,
-  IconButton,
   InputAdornment,
   Link,
-  MenuItem, 
   Paper,
-  Select,
   Snackbar,
   Slide,
   Stack,
@@ -23,49 +23,44 @@ import {
 } from "@mui/material";
 import LockIcon from "@mui/icons-material/Lock";
 import PersonIcon from "@mui/icons-material/Person";
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
-import { loginUser } from "../../api/admin/adminAuthenticationAPI";
+import { loginUser } from "../../api/authenticationAPI";
 import Nexus from "../../assets/Nexus.png";
-import { clearAuthData, isAuthenticated, setToken } from "../../../utils/auth";
+import {
+  clearAuthData,
+  getAuthSection,
+  isAuthenticated,
+  setToken,
+} from "../../../utils/auth";
 
 function SlideTransition(props) {
   return <Slide {...props} direction="up" />;
 }
 
 const Login = () => {
-  const [username, setUsername] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [module, setModule] = useState("Admin");
-  const [showPassword, setShowPassword] = useState(false);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState("");
   const [snackbarSeverity, setSnackbarSeverity] = useState("success");
   const navigate = useNavigate();
+  const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
 
   useEffect(() => {
-    const adminToken = isAuthenticated("admin");
-    if (adminToken) {
+    const activeSection = getAuthSection();
+    if (
+      (activeSection === "seller" || !activeSection) &&
+      isAuthenticated("seller")
+    ) {
+      navigate("/seller/dashboard", { replace: true });
+    } else if (
+      (activeSection === "admin" || !activeSection) &&
+      isAuthenticated("admin")
+    ) {
       navigate("/admin/dashboard", { replace: true });
     }
   }, [navigate]);
-
-  useEffect(() => {
-    const handleKeyDown = (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        handleLogin();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [username, password]);
 
   const showSnackbar = (message, severity = "success") => {
     setSnackbarMessage(message);
@@ -90,48 +85,61 @@ const Login = () => {
   };
 
   const handleLogin = async () => {
-    if (!username || !password) {
+    if (!identifier.trim() || !password) {
       showSnackbar("Please fill in all fields", "error");
       return;
     }
 
     try {
-      const data = await loginUser({ username: username, password: password });
+      const data = await loginUser({ identifier, password });
+      const accountType = data?.account_type;
+      if (!["admin", "seller"].includes(accountType)) {
+        throw new Error("The account type could not be determined.");
+      }
 
-      clearAuthData("admin");
-      setToken("admin", data?.token);
+      clearAuthData(accountType);
+      setToken(accountType, data.token);
 
-
-      localStorage.setItem("admin_id", data.admin_id);
-      localStorage.setItem("admin_username", data.username || "");
-      localStorage.setItem("admin_first_name", data.first_name || "");
-      localStorage.setItem("admin_last_name", data.last_name || "");
-      localStorage.setItem("admin_image", data.image || "");
-      localStorage.setItem("admin_role", data.role || "");
-      localStorage.setItem("admin_can_add", data.can_add);
-      localStorage.setItem("admin_can_edit", data.can_edit);
-      localStorage.setItem("admin_can_delete", data.can_delete);
-      localStorage.setItem("admin_can_promote", data.can_promote);
-      localStorage.setItem("admin_can_demote", data.can_demote);
-      localStorage.setItem("admin_password_changed", data.password_changed);
-      localStorage.setItem("admin_created_at", data.created_at || data.date_created || "");
-      localStorage.setItem("admin_updated_at", data.updated_at || "");
+      let destination;
+      const requestedPath = location.state?.from;
+      if (accountType === "admin") {
+        localStorage.setItem("admin_id", data.admin_id);
+        localStorage.setItem("admin_username", data.username || "");
+        localStorage.setItem("admin_first_name", data.first_name || "");
+        localStorage.setItem("admin_last_name", data.last_name || "");
+        localStorage.setItem("admin_image", data.image || "");
+        localStorage.setItem("admin_role", data.role || "");
+        localStorage.setItem("admin_can_add", data.can_add);
+        localStorage.setItem("admin_can_edit", data.can_edit);
+        localStorage.setItem("admin_can_delete", data.can_delete);
+        localStorage.setItem("admin_can_promote", data.can_promote);
+        localStorage.setItem("admin_can_demote", data.can_demote);
+        localStorage.setItem("admin_password_changed", data.password_changed);
+        localStorage.setItem(
+          "admin_created_at",
+          data.created_at || data.date_created || "",
+        );
+        localStorage.setItem("admin_updated_at", data.updated_at || "");
+        destination =
+          requestedPath?.pathname?.startsWith("/admin/")
+            ? `${requestedPath.pathname}${requestedPath.search || ""}${requestedPath.hash || ""}`
+            : "/admin/dashboard";
+      } else {
+        localStorage.setItem("seller_student_id", data.student_id || "");
+        localStorage.setItem("seller_first_name", data.first_name || "");
+        localStorage.setItem("seller_middle_name", data.middle_name || "");
+        localStorage.setItem("seller_last_name", data.last_name || "");
+        localStorage.setItem("seller_profile_image", data.profile_image || "");
+        destination =
+          requestedPath?.pathname?.startsWith("/seller/")
+            ? `${requestedPath.pathname}${requestedPath.search || ""}${requestedPath.hash || ""}`
+            : "/seller/dashboard";
+      }
 
       showSnackbar("Login successful!", "success");
-      navigate("/admin/dashboard", { replace: true });
+      navigate(destination, { replace: true });
     } catch (error) {
       showSnackbar(`Login failed: ${error.message}`, "error");
-    }
-  };
-
-  const handleModuleChange = (event) => {
-    const selectedModule = event.target.value;
-    setModule(selectedModule);
-
-    if (selectedModule === "Student") {
-      navigate("/seller/login");
-    } else if (selectedModule === "Admin") {
-      navigate("/admin/login");
     }
   };
 
@@ -194,190 +202,162 @@ const Login = () => {
           Log In
         </Typography>
 
-        <Stack spacing={2.5}>
-          <Box>
-            <Typography
-              variant="body1"
-              sx={{
-                fontWeight: "600",
-                color: "#444",
-                mb: 0.75,
-                ml: 0.5,
-                fontSize: "0.95rem",
-              }}
-            >
-              Module
-            </Typography>
-            <Select
-              fullWidth
-              variant="outlined"
-              name="course"
-              size="small"        
-              value={module}
-              onChange={handleModuleChange}
-              sx={{
-                borderRadius: "10px",
-                backgroundColor: "#f8f9fa",
-                color: "#1f2937",
-                fontSize: "0.95rem",
-                "& .MuiSelect-select": {
-                  color: "#1f2937",
-                },
-                "& .MuiOutlinedInput-notchedOutline": {
-                  borderColor: "#e0e0e0",
-                },
-                "&:hover .MuiOutlinedInput-notchedOutline": {
-                  borderColor: "#af4f4f",
-                },
-                "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                  borderColor: "#af4f4f",
-                  borderWidth: "2px",
-                },
-              }}
-            >
-              <MenuItem value="Admin">
-                Admin
-              </MenuItem>
-              <MenuItem value="Student">
-                Student
-              </MenuItem>
-            </Select>
-          </Box>
+        <Box
+          component="form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            handleLogin();
+          }}
+        >
+          <Stack spacing={2.5}>
+              <Box>
+                <Typography
+                  variant="body1"
+                  sx={{
+                    fontWeight: "600",
+                    color: "#444",
+                    mb: 0.75,
+                    ml: 0.5,
+                    fontSize: "0.95rem",
+                  }}
+                >
+                  Username or Student Number
+                </Typography>
+                <TextField
+                  fullWidth
+                  variant="outlined"
+                  placeholder="Enter your username or student number"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  size="small"
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <PersonIcon
+                          sx={{ color: "#af4f4f", fontSize: "1.25rem" }}
+                        />
+                      </InputAdornment>
+                    ),
+                    sx: {
+                      borderRadius: "10px",
+                      backgroundColor: "#f8f9fa",
+                      color: "#1f2937",
+                      "& .MuiInputBase-input": {
+                        color: "#1f2937",
+                      },
+                      "& .MuiInputBase-input::placeholder": {
+                        color: "#6b7280",
+                        opacity: 1,
+                      },
+                      "& .MuiOutlinedInput-notchedOutline": {
+                        borderColor: "#e0e0e0",
+                      },
+                      "&:hover .MuiOutlinedInput-notchedOutline": {
+                        borderColor: "#af4f4f",
+                      },
+                      "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+                        borderColor: "#af4f4f",
+                        borderWidth: "2px",
+                      },
+                      fontSize: "0.95rem",
+                    },
+                  }}
+                />
+              </Box>
 
-          <Box>
-            <Typography
-              variant="body1"
-              sx={{
-                fontWeight: "600",
-                color: "#444",
-                mb: 0.75,
-                ml: 0.5,
-                fontSize: "0.95rem",
-              }}
-            >
-              Username
-            </Typography>
-            <TextField
-              fullWidth
-              variant="outlined"
-              placeholder="Enter your username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              size="small"
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <PersonIcon
-                      sx={{ color: "#af4f4f", fontSize: "1.25rem" }}
-                    />
-                  </InputAdornment>
-                ),
-                sx: {
+              <Box>
+                <Typography
+                  variant="body1"
+                  sx={{
+                    fontWeight: "600",
+                    color: "#444",
+                    mb: 0.75,
+                    ml: 0.5,
+                    fontSize: "0.95rem",
+                  }}
+                >
+                  Password
+                </Typography>
+                <TextField
+                  fullWidth
+                  type="password"
+                  variant="outlined"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  size="small"
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <LockIcon
+                          sx={{ color: "#af4f4f", fontSize: "1.25rem" }}
+                        />
+                      </InputAdornment>
+                    ),
+                    sx: {
+                      borderRadius: "10px",
+                      backgroundColor: "#f8f9fa",
+                      color: "#1f2937",
+                      "& .MuiInputBase-input": {
+                        color: "#1f2937",
+                      },
+                      "& .MuiInputBase-input::placeholder": {
+                        color: "#6b7280",
+                        opacity: 1,
+                      },
+                      "& .MuiOutlinedInput-notchedOutline": {
+                        borderColor: "#e0e0e0",
+                      },
+                      "&:hover .MuiOutlinedInput-notchedOutline": {
+                        borderColor: "#af4f4f",
+                      },
+                      "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+                        borderColor: "#af4f4f",
+                        borderWidth: "2px",
+                      },
+                      fontSize: "0.95rem",
+                    },
+                  }}
+                />
+              </Box>
+
+              <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+                <Link
+                  component={RouterLink}
+                  to="/admin/forgot-password"
+                  underline="hover"
+                  sx={{ color: "#af4f4f", fontWeight: 600, fontSize: "0.9rem" }}
+                >
+                  Forgot password?
+                </Link>
+              </Box>
+
+              <Button
+                type="submit"
+                variant="contained"
+                fullWidth
+                sx={{
+                  height: "48px",
+                  fontWeight: "700",
+                  textTransform: "none",
+                  fontSize: "16px",
+                  backgroundColor: "#af4f4f",
                   borderRadius: "10px",
-                  backgroundColor: "#f8f9fa",
-                  color: "#1f2937",
-                  "& .MuiInputBase-input": {
-                    color: "#1f2937",
+                  color: "#fff",
+                  mt: 1.5,
+                  "&:hover": {
+                    backgroundColor: "#8a3d3d",
+                    transform: "translateY(-1px)",
+                    boxShadow: "0px 8px 15px rgba(175, 79, 79, 0.2)",
                   },
-                  "& .MuiInputBase-input::placeholder": {
-                    color: "#6b7280",
-                    opacity: 1,
-                  },
-                  "& .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#e0e0e0",
-                  },
-                  "&:hover .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#af4f4f",
-                  },
-                  "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#af4f4f",
-                    borderWidth: "2px",
-                  },
-                  fontSize: "0.95rem",
-                },
-              }}
-            />
-          </Box>
-
-          <Box>
-            <Typography
-              variant="body1"
-              sx={{
-                fontWeight: "600",
-                color: "#444",
-                mb: 0.75,
-                ml: 0.5,
-                fontSize: "0.95rem",
-              }}
-            >
-              Password
-            </Typography>
-            <TextField
-              fullWidth
-              type={showPassword ? "text" : "password"}
-              variant="outlined"
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              size="small"
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <LockIcon sx={{ color: "#af4f4f", fontSize: "1.25rem" }} />
-                  </InputAdornment>
-                ),
-                sx: {
-                  borderRadius: "10px",
-                  backgroundColor: "#f8f9fa",
-                  color: "#1f2937",
-                  "& .MuiInputBase-input": {
-                    color: "#1f2937",
-                  },
-                  "& .MuiInputBase-input::placeholder": {
-                    color: "#6b7280",
-                    opacity: 1,
-                  },
-                  "& .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#e0e0e0",
-                  },
-                  "&:hover .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#af4f4f",
-                  },
-                  "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#af4f4f",
-                    borderWidth: "2px",
-                  },
-                  fontSize: "0.95rem",
-                },
-              }}
-            />
-          </Box>
-
-          <Button
-            variant="contained"
-            fullWidth
-            onClick={handleLogin}
-            sx={{
-              height: "48px",
-              fontWeight: "700",
-              textTransform: "none",
-              fontSize: "16px",
-              backgroundColor: "#af4f4f",
-              borderRadius: "10px",
-              color: "#fff",
-              mt: 1.5,
-              "&:hover": {
-                backgroundColor: "#8a3d3d",
-                transform: "translateY(-1px)",
-                boxShadow: "0px 8px 15px rgba(175, 79, 79, 0.2)",
-              },
-              transition: "all 0.2s ease",
-              boxShadow: "0px 4px 10px rgba(175, 79, 79, 0.15)",
-            }}
-          >
-            Login
-          </Button>
-        </Stack>
+                  transition: "all 0.2s ease",
+                  boxShadow: "0px 4px 10px rgba(175, 79, 79, 0.15)",
+                }}
+              >
+                Login
+              </Button>
+          </Stack>
+        </Box>
       </Paper>
       <Snackbar
         open={snackbarOpen}

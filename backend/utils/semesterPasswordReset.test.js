@@ -17,20 +17,20 @@ test("getSellerLoginUrl falls back to Vercel URL when env points to localhost or
       PUBLIC_APP_URL: "http://192.168.1.10:5173",
       FRONTEND_URL: "http://localhost:5173",
     }),
-    "https://art-match-indol.vercel.app/seller/login",
+    "https://art-match-indol.vercel.app/admin/login",
   );
   assert.equal(
     getSellerLoginUrl({
       PUBLIC_APP_URL: "https://art-match-indol.vercel.app/",
     }),
-    "https://art-match-indol.vercel.app/seller/login",
+    "https://art-match-indol.vercel.app/admin/login",
   );
   assert.equal(
     getSellerLoginUrl({
       EMAIL_APP_URL: "https://custom.artmatch.app/",
       PUBLIC_APP_URL: "http://192.168.1.10:5173",
     }),
-    "https://custom.artmatch.app/seller/login",
+    "https://custom.artmatch.app/admin/login",
   );
 });
 
@@ -44,7 +44,7 @@ test("buildSemesterResetEmail produces the exact required message, unique subjec
   const email = buildSemesterResetEmail({
     studentNumber: "2316-02136C",
     lastName: "Doe",
-    loginUrl: "https://art-match-indol.vercel.app/seller/login",
+    loginUrl: "https://art-match-indol.vercel.app/admin/login",
   });
 
   assert.equal(email.temporaryPassword, "DOE");
@@ -58,11 +58,11 @@ test("buildSemesterResetEmail produces the exact required message, unique subjec
       "Your username is [2316-02136C] and your temporary password is [DOE]. You may change your password and keep it secured.",
       "",
       "Click the link below to log in to the system:",
-      "https://art-match-indol.vercel.app/seller/login",
+      "https://art-match-indol.vercel.app/admin/login",
     ].join("\n"),
   );
   assert.ok(
-    email.html.includes("https://art-match-indol.vercel.app/seller/login"),
+    email.html.includes("https://art-match-indol.vercel.app/admin/login"),
   );
 });
 
@@ -121,7 +121,7 @@ test("resetStudentPasswordsAndNotify hashes uppercase last name, flags must_chan
       GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop",
       GMAIL_SENDER_NAME: "ArtMatch",
     },
-    loginUrl: "https://art-match-indol.vercel.app/seller/login",
+    loginUrl: "https://art-match-indol.vercel.app/admin/login",
     logger: { warn: () => {} },
   });
 

@@ -212,13 +212,13 @@ test("opening a different panel tab (Admin -> Seller -> Buyer) revokes previous 
     assert.equal(isAuthenticated("admin"), true);
   });
 
-  // Tab 2: User opens Seller login -> Tab 1 (Admin) logs out & admin cookie is revoked
-  const tab2 = env.openTab("tab-seller", "/seller/login");
+  // Tab 2 opens a seller page -> Tab 1 (Admin) logs out & admin cookie is revoked
+  const tab2 = env.openTab("tab-seller", "/seller/dashboard");
   assert.deepEqual(tab1.redirects, ["/admin/login"]);
   assert.equal(hasStoredAuth("admin"), false);
   assert.ok(
     env.fetchCalls.some((c) => c.url.endsWith("/api/admin/authenticate/logout")),
-    "Admin server logout should be called when Seller tab opens",
+    "Admin server logout should be called when Seller page opens",
   );
 
   // Tab 2 logs in as Seller
@@ -230,7 +230,7 @@ test("opening a different panel tab (Admin -> Seller -> Buyer) revokes previous 
 
   // Tab 3: User opens Buyer main -> Tab 2 (Seller) logs out & seller cookie is revoked
   const tab3 = env.openTab("tab-buyer", "/buyer/main");
-  assert.deepEqual(tab2.redirects, ["/seller/login"]);
+  assert.deepEqual(tab2.redirects, ["/admin/login"]);
   assert.equal(hasStoredAuth("seller"), false);
   assert.ok(
     env.fetchCalls.some((c) => c.url.endsWith("/api/seller/authenticate/logout")),

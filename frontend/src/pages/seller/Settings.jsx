@@ -390,7 +390,7 @@ export default function Settings() {
       await deleteSellerAccount(deletePassword);
       clearAuthData("seller");
       setDeleteDialogOpen(false);
-      navigate("/seller/login", { replace: true });
+      navigate("/admin/login", { replace: true });
     } catch (error) {
       setDeleteError(error.message || "Unable to deactivate seller account.");
     } finally {

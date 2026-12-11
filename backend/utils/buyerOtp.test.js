@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   OTP_TTL_MS,
+  buildBuyerOtpEmail,
   createAndSendBuyerOtp,
   isValidEmailAddress,
   verifyBuyerOtp,
@@ -99,6 +100,18 @@ test("isValidEmailAddress validates proper emails and rejects malformed ones", (
   assert.equal(isValidEmailAddress("bad@domain"), false);
   assert.equal(isValidEmailAddress("bad..user@gmail.com"), false);
   assert.equal(isValidEmailAddress("has space@gmail.com"), false);
+});
+
+test("buildBuyerOtpEmail labels password reset codes for admin and student accounts", () => {
+  const email = buildBuyerOtpEmail({
+    otp: "123456",
+    purpose: "forgot_password",
+    accountName: "student/seller",
+    email: "student@example.com",
+  });
+
+  assert.match(email.text, /reset your ArtMatch student\/seller password/);
+  assert.match(email.html, /reset your ArtMatch student\/seller password/);
 });
 
 test("createAndSendBuyerOtp sends a 6-digit OTP valid for 5 minutes and verifyBuyerOtp enforces expiry and code match", async () => {

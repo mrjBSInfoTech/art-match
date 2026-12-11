@@ -42,7 +42,7 @@ test("getAccountLoginUrl resolves role-specific public login paths", () => {
   );
   assert.equal(
     getAccountLoginUrl("seller", { FRONTEND_URL: "http://localhost:5173" }),
-    "https://art-match-indol.vercel.app/seller/login",
+    "https://art-match-indol.vercel.app/admin/login",
   );
 });
 

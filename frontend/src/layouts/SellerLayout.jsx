@@ -279,7 +279,7 @@ function SellerLayoutContent() {
     void recordLogout();
     clearAuthData("seller");
     setOpen(false);
-    navigate("/seller/login", { replace: true });
+    navigate("/admin/login", { replace: true });
   };
 
   // Sidebar menu items

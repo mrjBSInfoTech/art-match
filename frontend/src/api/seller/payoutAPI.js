@@ -15,7 +15,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       clearAuthData("seller");
-      window.location.assign("/seller/login");
+      window.location.assign("/admin/login");
     }
     return Promise.reject(error);
   },

@@ -114,7 +114,7 @@ export function getPublicAppBaseUrl(env = process.env) {
 export function getAccountLoginUrl(role, env = process.env) {
   const baseUrl = getPublicAppBaseUrl(env);
   const path = String(role || "").toLowerCase() === "seller"
-    ? "/seller/login"
+    ? "/admin/login"
     : "/buyer/login";
   return `${baseUrl}${path}`;
 }

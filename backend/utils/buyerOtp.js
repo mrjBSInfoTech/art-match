@@ -87,6 +87,7 @@ export function buildBuyerOtpEmail({
   purpose,
   recipientName = "",
   email = "",
+  accountName = "buyer account",
 }) {
   const isRegister = purpose === "register";
   const greetingName = String(recipientName || "").trim();
@@ -101,7 +102,7 @@ export function buildBuyerOtpEmail({
 
   const actionLine = isRegister
     ? "Use the one-time verification code below to confirm your email and complete your ArtMatch buyer registration:"
-    : "Use the one-time verification code below to reset your ArtMatch buyer account password:";
+    : `Use the one-time verification code below to reset your ArtMatch ${accountName} password:`;
 
   const refTag = crypto.randomBytes(3).toString("hex").toUpperCase();
   const subject = isRegister
@@ -144,6 +145,7 @@ export async function createAndSendBuyerOtp({
   email,
   purpose,
   recipientName = "",
+  accountName = "buyer account",
   dbExecutor = db.promise(),
   transporter = null,
   env = process.env,
@@ -225,6 +227,7 @@ export async function createAndSendBuyerOtp({
     purpose: normalizedPurpose,
     recipientName,
     email: normalizedEmail,
+    accountName,
   });
 
   try {

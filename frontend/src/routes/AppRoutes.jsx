@@ -41,6 +41,7 @@ const AdminAccountAccess = lazy(() => import("../pages/admin/AccountAccess"));
 const AdminControl = lazy(() => import("../pages/admin/Admin"));
 const AdminAuditLogs = lazy(() => import("../pages/admin/AuditLogs"));
 const AdminLogin = lazy(() => import("../pages/admin/Login"));
+const AdminPasswordForgot = lazy(() => import("../pages/admin/PasswordForgot"));
 
 // Seller Pages
 const SellerDashboard = lazy(() => import("../pages/seller/Dashboard"));
@@ -54,7 +55,6 @@ const SellerInventory = lazy(() => import("../pages/seller/Inventory"));
 const SellerReviews = lazy(() => import("../pages/seller/Reviews"));
 const SellerProfile = lazy(() => import("../pages/seller/Profile"));
 const SellerSettings = lazy(() => import("../pages/seller/Settings"));
-const SellerLogin = lazy(() => import("../pages/seller/Login"));
 const SellerRegister = lazy(() => import("../pages/seller/Register"));
 const SellerPayout = lazy(() => import("../pages/seller/Payout"));
 const SellerVoucher = lazy(() => import("../pages/seller/Voucher"));
@@ -204,6 +204,10 @@ export default function AppRoutes() {
 
             <Route path="/admin">
               <Route path="login" element={<AdminLogin />} />
+              <Route
+                path="forgot-password"
+                element={<AdminPasswordForgot />}
+              />
 
               <Route element={<AdminRoute />}>
                 <Route element={<AdminLayout />}>
@@ -266,7 +270,6 @@ export default function AppRoutes() {
             </Route>
 
             <Route path="/seller">
-              <Route path="login" element={<SellerLogin />} />
               <Route path="register" element={<SellerRegister />} />
 
               <Route element={<SellerRoute />}>

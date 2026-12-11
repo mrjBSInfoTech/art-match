@@ -26,7 +26,7 @@ const handleError = (error) => {
   const status = error.response?.status;
   if (status === 401 || (status === 403 && isSessionFatal403(error))) {
     clearAuthData("seller");
-    window.location.assign("/seller/login");
+    window.location.assign("/admin/login");
   }
 
   const message = error.response?.data?.message || error.message || "Request failed";
