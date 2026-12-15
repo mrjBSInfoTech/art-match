@@ -1,0 +1,101 @@
+scenario,request_number,http_status,duration_ms,returned_items,cf_items,fallback_items
+"Logged-in Buyer (Item-Based CF, 1x Live)",1,200,819.77,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",2,200,920.78,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",3,200,1080.04,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",4,200,436.27,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",5,200,642.37,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",6,200,880.59,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",7,200,788.33,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",8,200,654.3,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",9,200,613.65,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",10,200,813.72,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",11,200,540.12,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",12,200,471.43,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",13,200,544.1,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",14,200,669.6,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",15,200,898.61,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",16,200,625.3,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",17,200,674.11,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",18,200,545.8,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",19,200,877.72,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",20,200,642.64,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",21,200,598.68,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",22,200,882.51,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",23,200,714.18,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",24,200,593.65,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",25,200,997.92,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",26,200,562.38,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",27,200,603.7,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",28,200,515.99,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",29,200,1170.09,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",30,200,749.94,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",31,200,760.21,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",32,200,624.21,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",33,200,714.9,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",34,200,793.08,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",35,200,757.58,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",36,200,721.84,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",37,200,674.87,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",38,200,708.75,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",39,200,659.78,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",40,200,614.56,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",41,200,530.42,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",42,200,711.77,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",43,200,678.38,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",44,200,511.82,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",45,200,1690.75,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",46,200,988.22,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",47,200,918.67,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",48,200,666.09,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",49,200,860.7,10,10,0
+"Logged-in Buyer (Item-Based CF, 1x Live)",50,200,672.43,10,10,0
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",1,200,780.49,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",2,200,1029.75,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",3,200,897.33,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",4,200,1064.07,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",5,200,757.25,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",6,200,746.3,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",7,200,1007.02,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",8,200,638.93,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",9,200,568.84,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",10,200,638.13,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",11,200,652.75,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",12,200,716.46,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",13,200,592.48,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",14,200,672.32,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",15,200,676.16,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",16,200,752.08,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",17,200,738.11,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",18,200,1177.2,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",19,200,679.84,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",20,200,713.04,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",21,200,679.92,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",22,200,1515.16,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",23,200,1141.64,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",24,200,865.6,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",25,200,1128.91,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",26,200,633.64,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",27,200,638.62,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",28,200,901.51,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",29,200,775.94,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",30,200,1013.79,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",31,200,1004.88,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",32,200,627.46,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",33,200,1053.84,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",34,200,779.52,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",35,200,886.95,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",36,200,706.73,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",37,200,1708.02,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",38,200,784.59,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",39,200,756.95,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",40,200,1218.06,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",41,200,611.56,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",42,200,721.23,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",43,200,934.5,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",44,200,1238.37,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",45,200,1078.33,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",46,200,800.97,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",47,200,709.65,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",48,200,3102.55,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",49,200,801.74,10,0,10
+"Guest / Cold-Start (Popularity Fallback, 1x Live)",50,200,879.52,10,0,10
