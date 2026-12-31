@@ -343,19 +343,42 @@ export function buildSemesterResetEmail({
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
 
   const html = `
-    <div style="font-family: Arial, Helvetica, sans-serif; color: #1e293b; line-height: 1.6; max-width: 560px; margin: 0 auto;">
-      <p>
+    <div style="font-family: Arial, Helvetica, sans-serif; color: #1e293b; line-height: 1.6; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
+      <div style="margin-bottom: 14px;">
+        <span style="display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; background: #fef3c7; color: #92400e;">
+          SEMESTER ACCOUNT RESET
+        </span>
+      </div>
+      <h2 style="margin: 0 0 12px; color: #0f172a; font-size: 20px;">Semester Account Reset</h2>
+      <p style="margin: 0 0 18px;">
         Your username is <strong>[${escapeHtml(username)}]</strong> and your temporary password is
         <strong>[${escapeHtml(temporaryPassword)}]</strong>. You may change your password and keep it secured.
       </p>
-      <p style="margin-top: 16px;">
-        Click the link below to log in to the system:<br />
-        <a href="${escapeHtml(safeLoginUrl)}" style="color: #ef3340; font-weight: 700;">
+      <div style="padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; margin: 0 0 18px; font-size: 14px;">
+        <p style="margin: 0 0 8px;"><strong>Username (Student No.):</strong> <span style="font-family: monospace; font-size: 15px; font-weight: 700; color: #0f172a;">${escapeHtml(username)}</span></p>
+        <p style="margin: 0;"><strong>Temporary Password:</strong> <span style="font-family: monospace; font-size: 15px; font-weight: 700; color: #0f172a;">${escapeHtml(temporaryPassword)}</span></p>
+      </div>
+      <p style="margin: 0 0 16px; font-size: 14px; color: #475569;">
+        Click the link below to log in to the system:
+      </p>
+      <p style="margin: 0 0 16px;">
+        <a href="${escapeHtml(safeLoginUrl)}" style="display: inline-block; padding: 10px 18px; background: #ef3340; color: #ffffff; text-decoration: none; font-weight: 700; border-radius: 8px;">
+          Sign In to ArtMatch
+        </a>
+      </p>
+      <p style="margin: 0; font-size: 12px; color: #64748b; word-break: break-all;">
+        Or copy and paste this link into your browser:<br />
+        <a href="${escapeHtml(safeLoginUrl)}" style="color: #ef3340; font-weight: 600;">
           ${escapeHtml(safeLoginUrl)}
         </a>
+      </p>
+      <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 22px 0 12px;" />
+      <p style="margin: 0; font-size: 12px; color: #94a3b8;">
+        This is an automated notice from ArtMatch. Please change your temporary password after signing in to keep your account secure.
       </p>
     </div>
   `.trim();

@@ -64,6 +64,20 @@ test("buildSemesterResetEmail produces the exact required message, unique subjec
   assert.ok(
     email.html.includes("https://art-match-indol.vercel.app/admin/login"),
   );
+  assert.ok(email.html.includes("SEMESTER ACCOUNT RESET"));
+  assert.ok(email.html.includes("Sign In to ArtMatch"));
+  assert.ok(email.html.includes("Username (Student No.):"));
+  assert.ok(email.html.includes("Temporary Password:"));
+  assert.ok(email.html.includes("border: 1px solid #e2e8f0; border-radius: 12px;"));
+
+  const xssEmail = buildSemesterResetEmail({
+    studentNumber: "2316-<script>",
+    lastName: "O'Connor",
+    loginUrl: "https://art-match-indol.vercel.app/admin/login",
+  });
+  assert.equal(xssEmail.html.includes("<script>"), false);
+  assert.ok(xssEmail.html.includes("&lt;script&gt;"));
+  assert.ok(xssEmail.html.includes("O&#39;CONNOR"));
 });
 
 test("resetStudentPasswordsAndNotify hashes uppercase last name, flags must_change_password, and sends isolated non-threaded emails", async () => {
